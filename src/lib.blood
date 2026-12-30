@@ -1,0 +1,298 @@
+// Node.js bindings for Blood's `syntax` package. The JavaScript API in
+// `index.js` wraps these exports: it validates arguments, resolves language
+// names, and decodes the packed token lists returned here.
+namespace syntax_blood
+
+/// One token of a whole text: byte offsets and a tone number.
+struct Tok { start: u64, end: u64, tone: u32 }
+
+fn tone_id(t: syntax.Tone) -> u32 {
+    match t {
+        .Plain => 0u32,
+        .Space => 1u32,
+        .Keyword => 2u32,
+        .StringLit => 3u32,
+        .Comment => 4u32,
+        .Number => 5u32,
+        .Type => 6u32,
+        .Function => 7u32,
+        .Property => 8u32,
+        .Parameter => 9u32,
+        .Variable => 10u32,
+        .Constant => 11u32,
+        .Operator => 12u32,
+        .Punctuation => 13u32,
+        .Addition => 14u32,
+        .Deletion => 15u32,
+        .Info => 16u32,
+    }
+}
+
+fn tone_name(id: u32) -> str {
+    match id {
+        1u32 => "space",
+        2u32 => "keyword",
+        3u32 => "string",
+        4u32 => "comment",
+        5u32 => "number",
+        6u32 => "type",
+        7u32 => "function",
+        8u32 => "property",
+        9u32 => "parameter",
+        10u32 => "variable",
+        11u32 => "constant",
+        12u32 => "operator",
+        13u32 => "punctuation",
+        14u32 => "addition",
+        15u32 => "deletion",
+        16u32 => "info",
+        _ => "plain",
+    }
+}
+
+fn lang_name(l: syntax.Lang) -> str {
+    match l {
+        .Plain => "plain",
+        .Generic => "generic",
+        .Blood => "blood",
+        .Rust => "rust",
+        .Swift => "swift",
+        .Kotlin => "kotlin",
+        .WebScript => "javascript",
+        .Python => "python",
+        .Shell => "shell",
+        .Json => "json",
+        .C => "c",
+        .Sql => "sql",
+        .Config => "config",
+        .Diff => "diff",
+    }
+}
+
+/// Adds a token, joining it to the previous one when they touch and share a tone.
+fn push_tok(mut all: Vec<Tok>, start: u64, end: u64, tone: u32) {
+    if end <= start { return }
+    let n = all.len()
+    if n > 0u64 && all[n - 1u64].tone == tone && all[n - 1u64].end == start {
+        all[n - 1u64].end = end
+        return
+    }
+    all.push(Tok { start, end, tone })
+}
+
+/// Lexes `code` line by line, carrying the lexer state from one line to the
+/// next. The tokens cover every byte of `code`; line endings are `space`.
+fn lex_all(mut lexer: syntax.Lexer, code: str) -> Vec<Tok> {
+    let bytes: [u8] = code
+    let n = bytes.len()
+    let all: Vec<Tok> = []
+    let spans: Vec<syntax.Span> = []
+    let line_start: u64 = 0u64
+    while line_start < n {
+        let nl = line_start
+        while nl < n && bytes[nl] != 10u8 { nl = nl + 1u64 }
+        let line_end = if nl > line_start && nl < n && bytes[nl - 1u64] == 13u8 { nl - 1u64 } else { nl };
+        let line = code[line_start..line_end]
+        syntax.lex_line(mut lexer, line, mut spans)
+        let pos = line_start
+        for i in 0..spans.len() {
+            let s = line_start + spans[i].start
+            let e = line_start + spans[i].end
+            if s < pos || e > line_end { continue }
+            push_tok(mut all, pos, s, 0u32)
+            push_tok(mut all, s, e, tone_id(spans[i].tone))
+            pos = e
+        }
+        push_tok(mut all, pos, line_end, 0u32)
+        let next = if nl < n { nl + 1u64 } else { n };
+        push_tok(mut all, line_end, next, 1u32)
+        line_start = next
+    }
+    all
+}
+
+fn push_u32(mut out: Vec<u8>, v: u64) {
+    out.push((v & 255u64).to_u8())
+    out.push(((v >> 8u64) & 255u64).to_u8())
+    out.push(((v >> 16u64) & 255u64).to_u8())
+    out.push(((v >> 24u64) & 255u64).to_u8())
+}
+
+/// Packs tokens as little-endian `u32` triples `start, end, tone`, with the
+/// offsets counted in UTF-16 code units, as JavaScript strings are indexed.
+fn pack(code: str, toks: Vec<Tok>) -> napi.Buffer {
+    let bytes: [u8] = code
+    let out = Vec.with_capacity_u8(toks.len() * 12u64)
+    let at: u64 = 0u64
+    let units: u64 = 0u64
+    for i in 0..toks.len() {
+        let start_units = units
+        let end = toks[i].end
+        while at < end {
+            let b = bytes[at]
+            if b < 128u8 || b >= 192u8 { units = units + 1u64 }
+            if b >= 240u8 { units = units + 1u64 }
+            at = at + 1u64
+        }
+        push_u32(mut out, start_units)
+        push_u32(mut out, units)
+        push_u32(mut out, toks[i].tone.to_u64())
+    }
+    napi.Buffer.from_vec(move out)
+}
+
+fn push_escaped(mut out: std.bytes.Bytes, bytes: [u8], start: u64, end: u64) {
+    let from = start
+    for i in start..end {
+        let b = bytes[i]
+        if b == 38u8 || b == 60u8 || b == 62u8 || b == 34u8 || b == 39u8 {
+            out.push_bytes(bytes[from..i])
+            if b == 38u8 { out.push_str("&amp;") }
+            else if b == 60u8 { out.push_str("&lt;") }
+            else if b == 62u8 { out.push_str("&gt;") }
+            else if b == 34u8 { out.push_str("&quot;") }
+            else { out.push_str("&#39;") }
+            from = i + 1u64
+        }
+    }
+    out.push_bytes(bytes[from..end])
+}
+
+fn render_html(code: str, toks: Vec<Tok>, prefix: str) -> str {
+    let bytes: [u8] = code
+    let out = std.bytes.Bytes.with_capacity(bytes.len() * 2u64 + 64u64)
+    for i in 0..toks.len() {
+        let tone = toks[i].tone
+        if tone <= 1u32 {
+            push_escaped(mut out, bytes, toks[i].start, toks[i].end)
+        } else {
+            out.push_str("<span class=\"")
+            out.push_str(prefix)
+            out.push_str(tone_name(tone))
+            out.push_str("\">")
+            push_escaped(mut out, bytes, toks[i].start, toks[i].end)
+            out.push_str("</span>")
+        }
+    }
+    std.text.from_utf8_lossy(out.into_vec())
+}
+
+/// The SGR colour of a tone, or "" for the terminal's default colour.
+fn tone_sgr(id: u32) -> str {
+    match id {
+        2u32 => "\x1b[35m",
+        3u32 => "\x1b[32m",
+        4u32 => "\x1b[90m",
+        5u32 => "\x1b[33m",
+        6u32 => "\x1b[36m",
+        7u32 => "\x1b[34m",
+        11u32 => "\x1b[33m",
+        14u32 => "\x1b[32m",
+        15u32 => "\x1b[31m",
+        16u32 => "\x1b[36m",
+        _ => "",
+    }
+}
+
+fn render_ansi(code: str, toks: Vec<Tok>) -> str {
+    let bytes: [u8] = code
+    let out = std.bytes.Bytes.with_capacity(bytes.len() * 2u64 + 64u64)
+    for i in 0..toks.len() {
+        let sgr = tone_sgr(toks[i].tone)
+        if sgr.len() == 0u64 {
+            out.push_bytes(bytes[toks[i].start..toks[i].end])
+        } else {
+            // A colour never spans a line ending, so pagers and line-based
+            // tools see self-contained lines.
+            let from = toks[i].start
+            let end = toks[i].end
+            while from < end {
+                let stop = from
+                while stop < end && bytes[stop] != 10u8 { stop = stop + 1u64 }
+                if stop > from {
+                    out.push_str(sgr)
+                    out.push_bytes(bytes[from..stop])
+                    out.push_str("\x1b[39m")
+                }
+                if stop < end {
+                    out.push_str("\n")
+                    stop = stop + 1u64
+                }
+                from = stop
+            }
+        }
+    }
+    std.text.from_utf8_lossy(out.into_vec())
+}
+
+/// The canonical name of the language `name` selects; "plain" when unknown.
+@derive(napi.Export)
+pub fn language(name: str) -> str {
+    lang_name(syntax.lang_from_name(name))
+}
+
+/// The tone names, indexed by the tone numbers used in packed tokens.
+@derive(napi.Export)
+pub fn tones() -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0u32..17u32 { out.push(tone_name(i)) }
+    out
+}
+
+@derive(napi.Export)
+pub fn tokens(code: str, lang: str) -> napi.Buffer {
+    let lexer = syntax.start(lang)
+    let toks = lex_all(mut lexer, code)
+    pack(code, toks)
+}
+
+@derive(napi.Export)
+pub fn html(code: str, lang: str, prefix: str) -> str {
+    let lexer = syntax.start(lang)
+    let toks = lex_all(mut lexer, code)
+    render_html(code, toks, prefix)
+}
+
+@derive(napi.Export)
+pub fn ansi(code: str, lang: str) -> str {
+    let lexer = syntax.start(lang)
+    let toks = lex_all(mut lexer, code)
+    render_ansi(code, toks)
+}
+
+/// A lexer that keeps its state between calls, for text that arrives a few
+/// lines at a time. Every call must end at a line boundary.
+pub struct Highlighter {
+    lexer: syntax.Lexer
+}
+
+@derive(napi.Constructor)
+pub fn highlighter_new(lang: str) -> Highlighter {
+    Highlighter { lexer: syntax.start(lang) }
+}
+
+@derive(napi.Method)
+pub fn highlighter_tokens(mut h: Highlighter, code: str) -> napi.Buffer {
+    let toks = lex_all(mut h.lexer, code)
+    pack(code, toks)
+}
+
+@derive(napi.Method)
+pub fn highlighter_html(mut h: Highlighter, code: str, prefix: str) -> str {
+    let toks = lex_all(mut h.lexer, code)
+    render_html(code, toks, prefix)
+}
+
+@derive(napi.Method)
+pub fn highlighter_ansi(mut h: Highlighter, code: str) -> str {
+    let toks = lex_all(mut h.lexer, code)
+    render_ansi(code, toks)
+}
+
+@derive(napi.Method)
+pub fn highlighter_reset(mut h: Highlighter) {
+    h.lexer.reset()
+}
+
+@export("node_api_module_get_api_version_v1")
+pub fn api_version() -> i32 { 8 }

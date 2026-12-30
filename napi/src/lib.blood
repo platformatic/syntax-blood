@@ -1,0 +1,1936 @@
+namespace napi;
+
+@repr(transparent) @derive(Copy, Eq)
+pub struct Env { priv raw: u64 }
+pub fn Env.from_raw(raw: u64) -> Env needs { std.Unsafe } { Env { raw } }
+pub fn Env.raw(e: Env) -> u64 { e.raw }
+pub fn Env.null() -> Env { Env { raw: 0 } }
+
+@repr(transparent) @derive(Copy, Eq)
+pub struct Value { priv raw: u64 }
+pub fn Value.from_raw(raw: u64) -> Value needs { std.Unsafe } { Value { raw } }
+pub fn Value.raw(v: Value) -> u64 { v.raw }
+pub fn Value.null() -> Value { Value { raw: 0 } }
+
+@repr(transparent) @derive(Copy, Eq)
+pub struct CallbackInfo { priv raw: u64 }
+pub fn CallbackInfo.from_raw(raw: u64) -> CallbackInfo needs { std.Unsafe } { CallbackInfo { raw } }
+pub fn CallbackInfo.raw(c: CallbackInfo) -> u64 { c.raw }
+
+@derive(Copy, Show)
+pub struct Error { pub status: i32 }
+
+pub fn Error.status(e: Error) -> i32 { e.status }
+
+extern service Napi {
+    fn napi_create_int64(env: Env, value: i64, mut result: Value) -> i32 = "napi_create_int64"
+    fn napi_get_value_int64(env: Env, value: Value, mut result: i64) -> i32 = "napi_get_value_int64"
+    fn napi_get_value_int32(env: Env, value: Value, mut result: i32) -> i32 = "napi_get_value_int32"
+    fn napi_get_value_uint32(env: Env, value: Value, mut result: u32) -> i32 = "napi_get_value_uint32"
+    fn napi_get_value_double(env: Env, value: Value, mut result: f64) -> i32 = "napi_get_value_double"
+    fn napi_get_value_bool(env: Env, value: Value, mut result: bool) -> i32 = "napi_get_value_bool"
+    fn napi_create_double(env: Env, value: f64, mut result: Value) -> i32 = "napi_create_double"
+    fn napi_create_uint32(env: Env, value: u32, mut result: Value) -> i32 = "napi_create_uint32"
+    fn napi_create_int32(env: Env, value: i32, mut result: Value) -> i32 = "napi_create_int32"
+    fn napi_get_boolean(env: Env, value: bool, mut result: Value) -> i32 = "napi_get_boolean"
+    fn napi_get_undefined(env: Env, mut result: Value) -> i32 = "napi_get_undefined"
+    fn napi_create_string_utf8(env: Env, data: [u8], mut result: Value) -> i32 = "napi_create_string_utf8"
+    fn napi_get_value_string_utf8(env: Env, value: Value, @ptr mut buf: Option<[u8]>, cap: std.ffi.CSize, mut out_len: std.ffi.CSize) -> i32 = "napi_get_value_string_utf8"
+    fn blood_napi_get_arg_count(env: Env, info: CallbackInfo, mut out: u32) -> i32 = "blood_napi_get_arg_count"
+    fn blood_napi_get_arg(env: Env, info: CallbackInfo, index: u32, mut out: Value) -> i32 = "blood_napi_get_arg"
+    fn blood_napi_throw_blood_error(env: Env) -> i32 = "blood_napi_throw_blood_error"
+    fn blood_napi_throw_error(env: Env, code: [u8], message: [u8]) -> i32 = "blood_napi_throw_error"
+    fn napi_create_function(env: Env, name: std.ffi.CStr, length: std.ffi.CSize, cb: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>, data: Option<std.ffi.MutPtr<()>>, mut result: Value) -> i32 = "napi_create_function"
+    fn blood_napi_create_function(env: Env, name: [u8], cb: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>, data: Option<std.ffi.MutPtr<()>>, mut result: Value) -> i32 = "blood_napi_create_function"
+    fn blood_napi_set_named_property(env: Env, object: Value, name: [u8], value: Value) -> i32 = "blood_napi_set_named_property"
+    fn napi_typeof(env: Env, value: Value, mut result: i32) -> i32 = "napi_typeof"
+    fn napi_get_array_length(env: Env, value: Value, mut result: u32) -> i32 = "napi_get_array_length"
+    fn napi_get_element(env: Env, object: Value, index: u32, mut result: Value) -> i32 = "napi_get_element"
+    fn napi_create_array_with_length(env: Env, length: std.ffi.CSize, mut result: Value) -> i32 = "napi_create_array_with_length"
+    fn napi_set_element(env: Env, object: Value, index: u32, value: Value) -> i32 = "napi_set_element"
+    fn napi_get_null(env: Env, mut result: Value) -> i32 = "napi_get_null"
+    fn blood_napi_value_kind(env: Env, value: Value, mut out: i32) -> i32 = "blood_napi_value_kind"
+    fn blood_napi_get_bytes_len(env: Env, value: Value, mut out_len: std.ffi.CSize) -> i32 = "blood_napi_get_bytes_len"
+    fn blood_napi_copy_bytes(env: Env, value: Value, mut buf: [u8], mut out_len: std.ffi.CSize) -> i32 = "blood_napi_copy_bytes"
+    fn blood_napi_create_buffer(env: Env, data: [u8], mut result: Value) -> i32 = "blood_napi_create_buffer"
+    fn napi_create_object(env: Env, mut result: Value) -> i32 = "napi_create_object"
+    fn napi_get_property_names(env: Env, object: Value, mut result: Value) -> i32 = "napi_get_property_names"
+    fn napi_get_property(env: Env, object: Value, key: Value, mut result: Value) -> i32 = "napi_get_property"
+    fn blood_napi_is_finalize(env: Env) -> i32 = "blood_napi_is_finalize"
+    fn blood_napi_finalize_store(info: CallbackInfo) -> u64 = "blood_napi_finalize_store"
+    fn blood_napi_finalize_index(info: CallbackInfo) -> u64 = "blood_napi_finalize_index"
+    fn blood_napi_finalize_is_class(info: CallbackInfo) -> i32 = "blood_napi_finalize_is_class"
+    fn blood_napi_class_store(env: Env, info: CallbackInfo) -> u64 = "blood_napi_class_store"
+    fn blood_napi_class_set_store(env: Env, info: CallbackInfo, store: u64) -> i32 = "blood_napi_class_set_store"
+    fn blood_napi_instance_store(raw: u64) -> u64 = "blood_napi_instance_store"
+    fn blood_napi_instance_index(raw: u64) -> u64 = "blood_napi_instance_index"
+    fn blood_napi_define_class(env: Env, name: [u8], ctor: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>, mut result: Value) -> i32 = "blood_napi_define_class"
+    fn blood_napi_define_method(env: Env, class_value: Value, name: [u8], cb: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>) -> i32 = "blood_napi_define_method"
+    fn blood_napi_wrap(env: Env, info: CallbackInfo, handle: u64, mut result: Value) -> i32 = "blood_napi_wrap"
+    fn blood_napi_unwrap(env: Env, info: CallbackInfo, mut out: u64) -> i32 = "blood_napi_unwrap"
+}
+
+pub fn check_args(env: Env, info: CallbackInfo, want: u64) -> () needs { Napi } fails { Error } {
+    let count: u32 = 0u32
+    let st = Napi.blood_napi_get_arg_count(env, info, mut count)
+    if st != 0i32 { fail Error { status: st } }
+    if count.to_u64() != want {
+        let _ = Napi.blood_napi_throw_blood_error(env)
+        fail Error { status: -1 }
+    }
+}
+
+pub fn throw_blood_error(env: Env) -> () needs { Napi } {
+    let _ = Napi.blood_napi_throw_blood_error(env)
+}
+
+/// Throws a JavaScript `Error` with `code` and `message`. The first error
+/// thrown during a call wins, so throw before failing to replace the generic
+/// `ERR_BLOOD` error a failure produces.
+pub fn throw_error(env: Env, code: str, message: str) -> () needs { Napi } {
+    let code_bytes: [u8] = code
+    let message_bytes: [u8] = message
+    let _ = Napi.blood_napi_throw_error(env, code_bytes, message_bytes)
+}
+
+fn get_arg(env: Env, info: CallbackInfo, index: u64) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.blood_napi_get_arg(env, info, index.to_u32(), mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn get_i64_value(env: Env, v: Value) -> i64 needs { Napi } fails { Error } {
+    let out: i64 = 0i64
+    let st = Napi.napi_get_value_int64(env, v, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn get_i64(env: Env, info: CallbackInfo, index: u64) -> i64 needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    get_i64_value(env, v)?
+}
+
+pub fn get_i32_value(env: Env, v: Value) -> i32 needs { Napi } fails { Error } {
+    let out: i32 = 0i32
+    let st = Napi.napi_get_value_int32(env, v, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn get_i32(env: Env, info: CallbackInfo, index: u64) -> i32 needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    get_i32_value(env, v)?
+}
+
+pub fn get_u32_value(env: Env, v: Value) -> u32 needs { Napi } fails { Error } {
+    let out: u32 = 0u32
+    let st = Napi.napi_get_value_uint32(env, v, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn get_u32(env: Env, info: CallbackInfo, index: u64) -> u32 needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    get_u32_value(env, v)?
+}
+
+pub fn get_f64_value(env: Env, v: Value) -> f64 needs { Napi } fails { Error } {
+    let out: f64 = 0.0
+    let st = Napi.napi_get_value_double(env, v, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn get_f64(env: Env, info: CallbackInfo, index: u64) -> f64 needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    get_f64_value(env, v)?
+}
+
+pub fn get_bool_value(env: Env, v: Value) -> bool needs { Napi } fails { Error } {
+    let out: bool = false
+    let st = Napi.napi_get_value_bool(env, v, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn get_bool(env: Env, info: CallbackInfo, index: u64) -> bool needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    get_bool_value(env, v)?
+}
+
+pub fn get_i8(env: Env, info: CallbackInfo, index: u64) -> i8 needs { Napi } fails { Error } {
+    let x = get_i32(env, info, index)?
+    if x < -128i32 || x > 127i32 { fail Error { status: -1 } }
+    x.to_i8()
+}
+
+pub fn get_u8(env: Env, info: CallbackInfo, index: u64) -> u8 needs { Napi } fails { Error } {
+    let x = get_i32(env, info, index)?
+    if x < 0i32 || x > 255i32 { fail Error { status: -1 } }
+    x.to_u8()
+}
+
+pub fn get_i16(env: Env, info: CallbackInfo, index: u64) -> i16 needs { Napi } fails { Error } {
+    let x = get_i32(env, info, index)?
+    if x < -32768i32 || x > 32767i32 { fail Error { status: -1 } }
+    x.to_i16()
+}
+
+pub fn get_u16(env: Env, info: CallbackInfo, index: u64) -> u16 needs { Napi } fails { Error } {
+    let x = get_i32(env, info, index)?
+    if x < 0i32 || x > 65535i32 { fail Error { status: -1 } }
+    x.to_u16()
+}
+
+pub fn get_u64(env: Env, info: CallbackInfo, index: u64) -> u64 needs { Napi } fails { Error } {
+    let x = get_i64(env, info, index)?
+    if x < 0i64 { fail Error { status: -1 } }
+    x.to_u64()
+}
+
+pub fn get_f32(env: Env, info: CallbackInfo, index: u64) -> f32 needs { Napi } fails { Error } {
+    get_f64(env, info, index)?.to_f32()
+}
+
+pub fn get_i8_value(env: Env, v: Value) -> i8 needs { Napi } fails { Error } {
+    let x = get_i32_value(env, v)?
+    if x < -128i32 || x > 127i32 { fail Error { status: -1 } }
+    x.to_i8()
+}
+
+pub fn get_u8_value(env: Env, v: Value) -> u8 needs { Napi } fails { Error } {
+    let x = get_i32_value(env, v)?
+    if x < 0i32 || x > 255i32 { fail Error { status: -1 } }
+    x.to_u8()
+}
+
+pub fn get_i16_value(env: Env, v: Value) -> i16 needs { Napi } fails { Error } {
+    let x = get_i32_value(env, v)?
+    if x < -32768i32 || x > 32767i32 { fail Error { status: -1 } }
+    x.to_i16()
+}
+
+pub fn get_u16_value(env: Env, v: Value) -> u16 needs { Napi } fails { Error } {
+    let x = get_i32_value(env, v)?
+    if x < 0i32 || x > 65535i32 { fail Error { status: -1 } }
+    x.to_u16()
+}
+
+pub fn get_u64_value(env: Env, v: Value) -> u64 needs { Napi } fails { Error } {
+    let x = get_i64_value(env, v)?
+    if x < 0i64 { fail Error { status: -1 } }
+    x.to_u64()
+}
+
+pub fn get_f32_value(env: Env, v: Value) -> f32 needs { Napi } fails { Error } {
+    get_f64_value(env, v)?.to_f32()
+}
+
+pub fn get_str_value(env: Env, v: Value) -> str needs { Napi } fails { Error } {
+    let len = std.ffi.CSize.from_u64(0u64)
+    let empty_buf: Option<[u8]> = Option.None
+    let st = Napi.napi_get_value_string_utf8(env, v, mut empty_buf, std.ffi.CSize.from_u64(0u64), mut len)
+    if st != 0i32 { fail Error { status: st } }
+    let n = len.to_u64()
+    let buf = Vec.filled<u8>(n + 1u64, 0u8)
+    let copied = std.ffi.CSize.from_u64(0u64)
+    let slice = buf.slice_mut(0u64, n + 1u64)
+    let fill_buf: Option<[u8]> = Option.Some { value: slice }
+    let st2 = Napi.napi_get_value_string_utf8(env, v, mut fill_buf, std.ffi.CSize.from_u64(n + 1u64), mut copied)
+    if st2 != 0i32 { fail Error { status: st2 } }
+    let got = copied.to_u64()
+    try {
+        std.text.from_utf8_slice(buf.view_of()[0u64..got])?
+    } catch {
+        std.Malformed { .. } => fail Error { status: -2 },
+    }
+}
+
+pub fn get_str(env: Env, info: CallbackInfo, index: u64) -> str needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    get_str_value(env, v)?
+}
+
+pub fn put_i64(env: Env, value: i64) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_create_int64(env, value, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn put_i32(env: Env, value: i32) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_create_int32(env, value, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn put_u32(env: Env, value: u32) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_create_uint32(env, value, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn put_f64(env: Env, value: f64) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_create_double(env, value, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn put_bool(env: Env, value: bool) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_get_boolean(env, value, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn put_i8(env: Env, value: i8) -> Value needs { Napi } fails { Error } { put_i32(env, value.to_i32())? }
+pub fn put_u8(env: Env, value: u8) -> Value needs { Napi } fails { Error } { put_u32(env, value.to_u32())? }
+pub fn put_i16(env: Env, value: i16) -> Value needs { Napi } fails { Error } { put_i32(env, value.to_i32())? }
+pub fn put_u16(env: Env, value: u16) -> Value needs { Napi } fails { Error } { put_u32(env, value.to_u32())? }
+pub fn put_u64(env: Env, value: u64) -> Value needs { Napi } fails { Error } { put_f64(env, value.to_f64())? }
+pub fn put_f32(env: Env, value: f32) -> Value needs { Napi } fails { Error } { put_f64(env, value.to_f64())? }
+
+pub fn put_str(env: Env, value: str) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let bytes: [u8] = value
+    let st = Napi.napi_create_string_utf8(env, bytes, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn put_unit(env: Env) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_get_undefined(env, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn put_null(env: Env) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_get_null(env, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn is_nullish(env: Env, value: Value) -> bool needs { Napi } fails { Error } {
+    let kind: i32 = 0i32
+    let st = Napi.napi_typeof(env, value, mut kind)
+    if st != 0i32 { fail Error { status: st } }
+    kind == 0i32 || kind == 1i32
+}
+
+fn get_array_element(env: Env, object: Value, index: u64) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_get_element(env, object, index.to_u32(), mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+fn create_array(env: Env, len: u64) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.napi_create_array_with_length(env, std.ffi.CSize.from_u64(len), mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+fn set_array_element(env: Env, array: Value, index: u64, value: Value) -> () needs { Napi } fails { Error } {
+    let st = Napi.napi_set_element(env, array, index.to_u32(), value)
+    if st != 0i32 { fail Error { status: st } }
+}
+
+pub fn get_option_i8(env: Env, info: CallbackInfo, index: u64) -> Option<i8> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_i8(env, info, index)? }
+}
+
+pub fn get_option_i16(env: Env, info: CallbackInfo, index: u64) -> Option<i16> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_i16(env, info, index)? }
+}
+
+pub fn get_option_i32(env: Env, info: CallbackInfo, index: u64) -> Option<i32> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_i32(env, info, index)? }
+}
+
+pub fn get_option_i64(env: Env, info: CallbackInfo, index: u64) -> Option<i64> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_i64(env, info, index)? }
+}
+
+pub fn get_option_u8(env: Env, info: CallbackInfo, index: u64) -> Option<u8> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_u8(env, info, index)? }
+}
+
+pub fn get_option_u16(env: Env, info: CallbackInfo, index: u64) -> Option<u16> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_u16(env, info, index)? }
+}
+
+pub fn get_option_u32(env: Env, info: CallbackInfo, index: u64) -> Option<u32> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_u32(env, info, index)? }
+}
+
+pub fn get_option_u64(env: Env, info: CallbackInfo, index: u64) -> Option<u64> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_u64(env, info, index)? }
+}
+
+pub fn get_option_f32(env: Env, info: CallbackInfo, index: u64) -> Option<f32> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_f32(env, info, index)? }
+}
+
+pub fn get_option_f64(env: Env, info: CallbackInfo, index: u64) -> Option<f64> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_f64(env, info, index)? }
+}
+
+pub fn get_option_bool(env: Env, info: CallbackInfo, index: u64) -> Option<bool> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_bool(env, info, index)? }
+}
+
+pub fn get_option_str(env: Env, info: CallbackInfo, index: u64) -> Option<str> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_str(env, info, index)? }
+}
+
+pub fn put_option_i8(env: Env, value: Option<i8>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_i8(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_i16(env: Env, value: Option<i16>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_i16(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_i32(env: Env, value: Option<i32>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_i32(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_i64(env: Env, value: Option<i64>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_i64(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_u8(env: Env, value: Option<u8>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_u8(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_u16(env: Env, value: Option<u16>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_u16(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_u32(env: Env, value: Option<u32>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_u32(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_u64(env: Env, value: Option<u64>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_u64(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_f32(env: Env, value: Option<f32>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_f32(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_f64(env: Env, value: Option<f64>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_f64(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_bool(env: Env, value: Option<bool>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_bool(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+pub fn put_option_str(env: Env, value: Option<str>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_str(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+fn array_len(env: Env, value: Value) -> u64 needs { Napi } fails { Error } {
+    let len: u32 = 0u32
+    let st = Napi.napi_get_array_length(env, value, mut len)
+    if st != 0i32 { fail Error { status: st } }
+    len.to_u64()
+}
+
+pub fn get_vec_i8(env: Env, info: CallbackInfo, index: u64) -> Vec<i8> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<i8>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_i8_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_i16(env: Env, info: CallbackInfo, index: u64) -> Vec<i16> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<i16>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_i16_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_i32(env: Env, info: CallbackInfo, index: u64) -> Vec<i32> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<i32>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_i32_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_i64(env: Env, info: CallbackInfo, index: u64) -> Vec<i64> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<i64>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_i64_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_u8(env: Env, info: CallbackInfo, index: u64) -> Vec<u8> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<u8>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_u8_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_u16(env: Env, info: CallbackInfo, index: u64) -> Vec<u16> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<u16>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_u16_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_u32(env: Env, info: CallbackInfo, index: u64) -> Vec<u32> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<u32>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_u32_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_u64(env: Env, info: CallbackInfo, index: u64) -> Vec<u64> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<u64>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_u64_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_f32(env: Env, info: CallbackInfo, index: u64) -> Vec<f32> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<f32>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_f32_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_f64(env: Env, info: CallbackInfo, index: u64) -> Vec<f64> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<f64>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_f64_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_bool(env: Env, info: CallbackInfo, index: u64) -> Vec<bool> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<bool>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_bool_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn get_vec_str(env: Env, info: CallbackInfo, index: u64) -> Vec<str> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let out = Vec.new<str>()
+    for i in 0..array_len(env, v)? {
+        out.push(get_str_value(env, get_array_element(env, v, i)?)?)
+    }
+    out
+}
+
+pub fn put_vec_i8(env: Env, value: Vec<i8>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_i8(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_i16(env: Env, value: Vec<i16>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_i16(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_i32(env: Env, value: Vec<i32>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_i32(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_i64(env: Env, value: Vec<i64>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_i64(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_u8(env: Env, value: Vec<u8>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_u8(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_u16(env: Env, value: Vec<u16>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_u16(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_u32(env: Env, value: Vec<u32>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_u32(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_u64(env: Env, value: Vec<u64>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_u64(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_f32(env: Env, value: Vec<f32>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_f32(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_f64(env: Env, value: Vec<f64>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_f64(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_bool(env: Env, value: Vec<bool>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_bool(env, value[i])?)?
+    }
+    out
+}
+
+pub fn put_vec_str(env: Env, value: Vec<str>) -> Value needs { Napi } fails { Error } {
+    let out = create_array(env, value.len())?
+    for i in 0..value.len() {
+        set_array_element(env, out, i, put_str(env, value[i].clone())?)?
+    }
+    out
+}
+
+pub fn put_value(env: Env, value: Value) -> Value needs { Napi } fails { Error } {
+    let _ = env
+    value
+}
+
+
+// ---------------------------------------------------------------------------
+// Buffers
+// ---------------------------------------------------------------------------
+
+/// Bytes that cross the boundary as a Node.js `Buffer`.
+///
+/// As a parameter it accepts a `Buffer`, any `TypedArray`, a `DataView` or an
+/// `ArrayBuffer` and copies the bytes in. As a return value it becomes a new
+/// `Buffer` holding a copy. `Vec<u8>` keeps mapping to a JS array of numbers.
+pub struct Buffer { pub data: Vec<u8> }
+
+pub fn Buffer.new() -> Buffer { Buffer { data: Vec.new<u8>() } }
+pub fn Buffer.from_vec(move data: Vec<u8>) -> Buffer { Buffer { data } }
+pub fn Buffer.from_slice(bytes: [u8]) -> Buffer {
+    let data = Vec.new<u8>()
+    for i in 0..bytes.len() { data.push(bytes[i]) }
+    Buffer { data }
+}
+pub fn Buffer.into_vec(move b: Buffer) -> Vec<u8> { b.data }
+pub fn Buffer.len(b: Buffer) -> u64 { b.data.len() }
+pub fn Buffer.is_empty(b: Buffer) -> bool { b.data.len() == 0u64 }
+
+/// Copies the bytes of a `Buffer`, `TypedArray`, `DataView` or `ArrayBuffer`.
+pub fn get_bytes_value(env: Env, v: Value) -> Vec<u8> needs { Napi } fails { Error } {
+    let len = std.ffi.CSize.from_u64(0u64)
+    let st = Napi.blood_napi_get_bytes_len(env, v, mut len)
+    if st != 0i32 { fail Error { status: st } }
+    let n = len.to_u64()
+    let buf = Vec.filled<u8>(n, 0u8)
+    if n == 0u64 { return buf }
+    let copied = std.ffi.CSize.from_u64(0u64)
+    let slice = buf.slice_mut(0u64, n)
+    let st2 = Napi.blood_napi_copy_bytes(env, v, mut slice, mut copied)
+    if st2 != 0i32 { fail Error { status: st2 } }
+    if copied.to_u64() != n { fail Error { status: -1 } }
+    buf
+}
+
+/// Creates a Node.js `Buffer` holding a copy of `bytes`.
+pub fn put_bytes(env: Env, bytes: [u8]) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let st = Napi.blood_napi_create_buffer(env, bytes, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+pub fn get_buffer_value(env: Env, v: Value) -> Buffer needs { Napi } fails { Error } {
+    Buffer { data: get_bytes_value(env, v)? }
+}
+
+pub fn get_buffer(env: Env, info: CallbackInfo, index: u64) -> Buffer needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    get_buffer_value(env, v)?
+}
+
+pub fn put_buffer(env: Env, value: Buffer) -> Value needs { Napi } fails { Error } {
+    put_bytes(env, value.data.view_of())?
+}
+
+pub fn get_option_buffer(env: Env, info: CallbackInfo, index: u64) -> Option<Buffer> needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    if is_nullish(env, v)? { return Option.None }
+    Option.Some { value: get_buffer_value(env, v)? }
+}
+
+pub fn put_option_buffer(env: Env, value: Option<Buffer>) -> Value needs { Napi } fails { Error } {
+    match value {
+        Option.Some { value: inner } => { put_buffer(env, inner)? },
+        Option.None => { put_null(env)? },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// JavaScript values as plain data
+// ---------------------------------------------------------------------------
+
+/// A JavaScript value copied out of (or about to be copied into) the engine.
+///
+/// Traits cannot call Node-API, so structured values cross the boundary in two
+/// steps: the runtime copies between the engine and a `JsValue`, and the pure
+/// `napi.Object` trait converts between a `JsValue` and a Blood type.
+pub enum JsValue {
+    Undefined,
+    Null,
+    Bool { value: bool },
+    Number { value: f64 },
+    Str { value: str },
+    Bytes { value: Vec<u8> },
+    Array { items: Vec<JsValue> },
+    Object { props: JsProps },
+}
+
+/// One property of a JavaScript object.
+pub struct JsProp { pub key: str, pub value: JsValue }
+
+/// The properties of a JavaScript object, in insertion order.
+pub struct JsProps { pub items: Vec<JsProp> }
+
+pub fn JsProps.new() -> JsProps { JsProps { items: Vec.new<JsProp>() } }
+pub fn JsProps.len(p: JsProps) -> u64 { p.items.len() }
+
+/// Adds a property. Fields that are `undefined` are left out of the object.
+pub fn JsProps.push(mut p: JsProps, key: str, move value: JsValue) {
+    p.items.push(JsProp { key: key.clone(), value })
+}
+
+/// Removes and returns the property `key`, or `Undefined` when it is absent.
+pub fn JsProps.take(mut p: JsProps, key: str) -> JsValue {
+    for i in 0..p.items.len() {
+        if p.items[i].key == key {
+            return std.mem.replace(mut p.items[i].value, JsValue.Undefined)
+        }
+    }
+    JsValue.Undefined
+}
+
+pub fn JsProps.into_object(move p: JsProps) -> JsValue { JsValue.Object { props: p } }
+
+/// The properties of an object value; anything else is a type mismatch.
+pub fn JsProps.from_value(move v: JsValue) -> JsProps fails { Error } {
+    match v {
+        JsValue.Object { props } => props,
+        _ => fail Error { status: -3 },
+    }
+}
+
+const KIND_UNDEFINED: i32 = 0i32
+const KIND_NULL: i32 = 1i32
+const KIND_BOOL: i32 = 2i32
+const KIND_NUMBER: i32 = 3i32
+const KIND_STRING: i32 = 4i32
+const KIND_BYTES: i32 = 5i32
+const KIND_ARRAY: i32 = 6i32
+const KIND_OBJECT: i32 = 7i32
+
+/// How deep `get_js_value` follows nested arrays and objects before it fails.
+/// This also stops it on cyclic values.
+pub const MAX_JS_DEPTH: u64 = 64u64
+
+/// Copies a JavaScript value into a `JsValue`. Functions, symbols, bigints and
+/// externals become `Undefined`.
+pub fn get_js_value(env: Env, v: Value) -> JsValue needs { Napi } fails { Error } {
+    get_js_at(env, v, 0u64)?
+}
+
+fn get_js_at(env: Env, v: Value, depth: u64) -> JsValue needs { Napi } fails { Error } {
+    if depth > MAX_JS_DEPTH { fail Error { status: -4 } }
+    let kind: i32 = 0i32
+    let st = Napi.blood_napi_value_kind(env, v, mut kind)
+    if st != 0i32 { fail Error { status: st } }
+    if kind == KIND_NULL { return JsValue.Null }
+    if kind == KIND_BOOL { return JsValue.Bool { value: get_bool_value(env, v)? } }
+    if kind == KIND_NUMBER { return JsValue.Number { value: get_f64_value(env, v)? } }
+    if kind == KIND_STRING { return JsValue.Str { value: get_str_value(env, v)? } }
+    if kind == KIND_BYTES { return JsValue.Bytes { value: get_bytes_value(env, v)? } }
+    if kind == KIND_ARRAY {
+        let items = Vec.new<JsValue>()
+        for i in 0..array_len(env, v)? {
+            items.push(get_js_at(env, get_array_element(env, v, i)?, depth + 1u64)?)
+        }
+        return JsValue.Array { items }
+    }
+    if kind == KIND_OBJECT {
+        let names = Value.null()
+        let st2 = Napi.napi_get_property_names(env, v, mut names)
+        if st2 != 0i32 { fail Error { status: st2 } }
+        let props = JsProps.new()
+        for i in 0..array_len(env, names)? {
+            let key = get_array_element(env, names, i)?
+            let item = Value.null()
+            let st3 = Napi.napi_get_property(env, v, key, mut item)
+            if st3 != 0i32 { fail Error { status: st3 } }
+            let name = get_str_value(env, key)?
+            props.push(name, get_js_at(env, item, depth + 1u64)?)
+        }
+        return JsValue.Object { props }
+    }
+    JsValue.Undefined
+}
+
+/// Creates the JavaScript value a `JsValue` describes.
+pub fn put_js_value(env: Env, value: JsValue) -> Value needs { Napi } fails { Error } {
+    match value {
+        JsValue.Undefined => put_unit(env)?,
+        JsValue.Null => put_null(env)?,
+        JsValue.Bool { value: b } => put_bool(env, b)?,
+        JsValue.Number { value: n } => put_f64(env, n)?,
+        JsValue.Str { value: text } => put_str(env, text)?,
+        JsValue.Bytes { value: bytes } => put_bytes(env, bytes.view_of())?,
+        JsValue.Array { items } => {
+            let out = create_array(env, items.len())?
+            for i in 0..items.len() {
+                set_array_element(env, out, i, put_js_value(env, items[i])?)?
+            }
+            out
+        },
+        JsValue.Object { props } => {
+            let out = Value.null()
+            let st = Napi.napi_create_object(env, mut out)
+            if st != 0i32 { fail Error { status: st } }
+            for i in 0..props.items.len() {
+                if props.items[i].value is JsValue.Undefined { continue }
+                let item = put_js_value(env, props.items[i].value)?
+                let key: [u8] = props.items[i].key
+                let st2 = Napi.blood_napi_set_named_property(env, out, key, item)
+                if st2 != 0i32 { fail Error { status: st2 } }
+            }
+            out
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// napi.Object: Blood types that convert to and from JavaScript values
+// ---------------------------------------------------------------------------
+
+/// A type that converts to and from a JavaScript value.
+///
+/// `@derive(napi.Object)` implements it for a struct, which then crosses the
+/// boundary as a plain JavaScript object with one property per field:
+///
+///     @derive(napi.Object)
+///     pub struct Point { pub x: f64, pub y: f64, pub label: Option<str> }
+///
+/// Every field type must implement `napi.Object` too. The runtime implements
+/// it for the integer and float types, `bool`, `str`, `napi.Buffer`,
+/// `napi.JsValue`, `Option<T>` and `Vec<T>`, so fields nest freely.
+///
+/// Reading a struct: a missing property is `.None` for an `Option` field and a
+/// failure for any other; unknown properties are ignored. Writing a struct: an
+/// `Option` field that is `.None` is written as `null`.
+@deriver(derive_object, uses: [
+    JsValue,
+    JsProps,
+    JsProps.new,
+    JsProps.push,
+    JsProps.take,
+    JsProps.into_object,
+    JsProps.from_value,
+])
+pub trait Object {
+    fn to_js(x: Self) -> JsValue;
+    fn from_js(move v: JsValue) -> Self from {} fails { Error };
+}
+
+priv fn js_number(move v: JsValue) -> f64 fails { Error } {
+    match v {
+        JsValue.Number { value } => value,
+        _ => fail Error { status: -3 },
+    }
+}
+
+/// The integer a JavaScript number holds, when it is one within `lo..=hi`.
+priv fn js_integer(move v: JsValue, lo: f64, hi: f64) -> f64 fails { Error } {
+    let n = js_number(move v)?
+    if !(n >= lo && n <= hi) { fail Error { status: -1 } }
+    if n.floor() != n { fail Error { status: -1 } }
+    n
+}
+
+impl Object for i8 {
+    fn to_js(x: i8) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> i8 fails { Error } { js_integer(move v, -128.0, 127.0)?.to_i64().to_i8() }
+}
+impl Object for i16 {
+    fn to_js(x: i16) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> i16 fails { Error } { js_integer(move v, -32768.0, 32767.0)?.to_i64().to_i16() }
+}
+impl Object for i32 {
+    fn to_js(x: i32) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> i32 fails { Error } { js_integer(move v, -2147483648.0, 2147483647.0)?.to_i64().to_i32() }
+}
+impl Object for i64 {
+    fn to_js(x: i64) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> i64 fails { Error } {
+        js_integer(move v, -9223372036854775808.0, 9223372036854774784.0)?.to_i64()
+    }
+}
+impl Object for u8 {
+    fn to_js(x: u8) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> u8 fails { Error } { js_integer(move v, 0.0, 255.0)?.to_u64().to_u8() }
+}
+impl Object for u16 {
+    fn to_js(x: u16) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> u16 fails { Error } { js_integer(move v, 0.0, 65535.0)?.to_u64().to_u16() }
+}
+impl Object for u32 {
+    fn to_js(x: u32) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> u32 fails { Error } { js_integer(move v, 0.0, 4294967295.0)?.to_u64().to_u32() }
+}
+impl Object for u64 {
+    fn to_js(x: u64) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> u64 fails { Error } {
+        js_integer(move v, 0.0, 18446744073709549568.0)?.to_u64()
+    }
+}
+impl Object for f32 {
+    fn to_js(x: f32) -> JsValue { JsValue.Number { value: x.to_f64() } }
+    fn from_js(move v: JsValue) -> f32 fails { Error } { js_number(move v)?.to_f32() }
+}
+impl Object for f64 {
+    fn to_js(x: f64) -> JsValue { JsValue.Number { value: x } }
+    fn from_js(move v: JsValue) -> f64 fails { Error } { js_number(move v)? }
+}
+impl Object for bool {
+    fn to_js(x: bool) -> JsValue { JsValue.Bool { value: x } }
+    fn from_js(move v: JsValue) -> bool fails { Error } {
+        match v {
+            JsValue.Bool { value } => value,
+            _ => fail Error { status: -3 },
+        }
+    }
+}
+impl Object for str {
+    fn to_js(x: str) -> JsValue { JsValue.Str { value: x.clone() } }
+    fn from_js(move v: JsValue) -> str fails { Error } {
+        match v {
+            JsValue.Str { value } => value,
+            _ => fail Error { status: -3 },
+        }
+    }
+}
+impl Object for Buffer {
+    fn to_js(x: Buffer) -> JsValue { JsValue.Bytes { value: x.data.clone() } }
+    fn from_js(move v: JsValue) -> Buffer fails { Error } {
+        match v {
+            JsValue.Bytes { value } => Buffer { data: value },
+            _ => fail Error { status: -3 },
+        }
+    }
+}
+impl Object for JsValue {
+    fn to_js(x: JsValue) -> JsValue { x.clone() }
+    fn from_js(move v: JsValue) -> JsValue fails { Error } { v }
+}
+impl<T: Object> Object for Option<T> {
+    fn to_js(x: Option<T>) -> JsValue {
+        match x {
+            Option.Some { value: inner } => Object.to_js(inner),
+            Option.None => JsValue.Null,
+        }
+    }
+    fn from_js(move v: JsValue) -> Option<T> fails { Error } {
+        match v {
+            JsValue.Undefined => Option.None,
+            JsValue.Null => Option.None,
+            other => {
+                let inner: T = Object.from_js(move other)?
+                Option.Some { value: inner }
+            },
+        }
+    }
+}
+impl<T: Object> Object for Vec<T> {
+    fn to_js(x: Vec<T>) -> JsValue {
+        let items = Vec.new<JsValue>()
+        for i in 0..x.len() { items.push(Object.to_js(x[i])) }
+        JsValue.Array { items }
+    }
+    fn from_js(move v: JsValue) -> Vec<T> fails { Error } {
+        match v {
+            JsValue.Array { items } => {
+                let out = Vec.new<T>()
+                for i in 0..items.len() {
+                    let item = std.mem.replace(mut items[i], JsValue.Undefined)
+                    let one: T = Object.from_js(move item)?
+                    out.push(move one)
+                }
+                out
+            },
+            _ => fail Error { status: -3 },
+        }
+    }
+}
+
+/// Reads argument `index` as any `napi.Object` type.
+pub fn get_object<T: Object>(env: Env, info: CallbackInfo, index: u64) -> T needs { Napi } fails { Error } {
+    let v = get_arg(env, info, index)?
+    let js = get_js_value(env, v)?
+    let out: T = Object.from_js(move js)?
+    out
+}
+
+/// Converts any `napi.Object` type to a JavaScript value.
+pub fn put_object<T: Object>(env: Env, value: T) -> Value needs { Napi } fails { Error } {
+    let js: JsValue = Object.to_js(value)
+    put_js_value(env, js)?
+}
+
+// ---------------------------------------------------------------------------
+// Classes
+// ---------------------------------------------------------------------------
+
+/// Whether a constructor callback is being run as the finalizer of an
+/// instance that was garbage collected, in which case `info` names the
+/// instance to drop and `env` must not be used.
+pub fn is_finalize(env: Env) -> bool needs { Napi } {
+    Napi.blood_napi_is_finalize(env) != 0i32
+}
+
+/// The instances of one class in one environment. Each instance owns one
+/// slot; a slot is empty while a method call has its value out, and its index
+/// is reused once the instance has been garbage collected.
+pub struct Instances<T> {
+    items: Vec<Option<T>>,
+    free: Vec<u64>,
+}
+
+fn instances_swap<T: std.Storable>(mut all: Instances<T>, index: u64, move slot: Option<T>) -> Option<T> {
+    let none: Option<T> = Option.None
+    try { all.items.replace(index, move slot)? } catch { std.NotFound { .. } => none }
+}
+
+fn instances_put<T: std.Storable>(mut all: Instances<T>, move value: T) -> u64 {
+    let slot: Option<T> = Option.Some { value }
+    if all.free.len() == 0u64 {
+        let index = all.items.len()
+        all.items.push(move slot)
+        return index
+    }
+    let index: u64 = try { all.free.pop()? } catch { std.NotFound { .. } => 0u64 }
+    let _ = instances_swap<T>(mut all, index, move slot)
+    index
+}
+
+/// Runs for a garbage-collected instance, dropping its Blood value, and once
+/// more when the class itself is gone, dropping the store of its instances.
+pub fn class_drop<T: std.Storable>(info: CallbackInfo) needs { Napi } {
+    let store = Napi.blood_napi_finalize_store(info)
+    if store == 0u64 { return }
+    if Napi.blood_napi_finalize_is_class(info) != 0i32 {
+        let _ = std.hot.try_box_drop<Instances<T>>(store)
+        return
+    }
+    let index = Napi.blood_napi_finalize_index(info)
+    match std.hot.try_box_take<Instances<T>>(store) {
+        Option.Some { value: all } => {
+            let empty: Option<T> = Option.None
+            let _ = instances_swap<T>(mut all, index, move empty)
+            all.free.push(index)
+            let _ = std.hot.try_box_put<Instances<T>>(store, move all)
+        },
+        Option.None => {},
+    }
+}
+
+/// Gives the `this` of a constructor call ownership of `value` and returns `this`.
+/// The number of live instances is bounded only by memory.
+pub fn class_wrap<T: std.Storable>(env: Env, info: CallbackInfo, move value: T) -> Value needs { Napi } fails { Error } {
+    let store = Napi.blood_napi_class_store(env, info)
+    if store == 0u64 {
+        let items: Vec<Option<T>> = []
+        let free: Vec<u64> = []
+        store = match std.hot.try_box_new<Instances<T>>(Instances { items, free }) {
+            .Ok(handle) => handle,
+            .Err(_) => fail Error { status: -6 },
+        }
+        if Napi.blood_napi_class_set_store(env, info, store) != 0i32 {
+            let _ = std.hot.try_box_drop<Instances<T>>(store)
+            fail Error { status: -6 }
+        }
+    }
+    let all: Instances<T> = match std.hot.try_box_take<Instances<T>>(store) {
+        Option.Some { value: found } => found,
+        Option.None => fail Error { status: -5 },
+    }
+    let index = instances_put<T>(mut all, move value)
+    let out = Value.null()
+    let st = Napi.blood_napi_wrap(env, info, index, mut out)
+    if st != 0i32 {
+        let empty: Option<T> = Option.None
+        let _ = instances_swap<T>(mut all, index, move empty)
+        all.free.push(index)
+    }
+    let _ = std.hot.try_box_put<Instances<T>>(store, move all)
+    if st != 0i32 {
+        if st == 1i32 { throw_error(env, "ERR_BLOOD_CONSTRUCT", "class constructor cannot be invoked without 'new'") }
+        fail Error { status: st }
+    }
+    out
+}
+
+/// A token naming the instance a method was called on, for `class_take` and
+/// `class_put`.
+pub fn class_handle(env: Env, info: CallbackInfo) -> u64 needs { Napi } fails { Error } {
+    let raw: u64 = 0u64
+    let st = Napi.blood_napi_unwrap(env, info, mut raw)
+    if st != 0i32 { fail Error { status: st } }
+    raw
+}
+
+/// Borrows the value of an instance for the length of one method call. Fails
+/// when `raw` is not an instance of `T`, or when the instance is already in use.
+pub fn class_take<T: std.Storable>(raw: u64) -> T needs { Napi } fails { Error } {
+    let store = Napi.blood_napi_instance_store(raw)
+    let index = Napi.blood_napi_instance_index(raw)
+    let all: Instances<T> = match std.hot.try_box_take<Instances<T>>(store) {
+        Option.Some { value: found } => found,
+        Option.None => fail Error { status: -5 },
+    }
+    let empty: Option<T> = Option.None
+    let got = instances_swap<T>(mut all, index, move empty)
+    let _ = std.hot.try_box_put<Instances<T>>(store, move all)
+    match got {
+        Option.Some { value } => value,
+        Option.None => fail Error { status: -5 },
+    }
+}
+
+/// Gives the value of an instance back after a method call.
+pub fn class_put<T: std.Storable>(raw: u64, move value: T) needs { Napi } {
+    let store = Napi.blood_napi_instance_store(raw)
+    let index = Napi.blood_napi_instance_index(raw)
+    match std.hot.try_box_take<Instances<T>>(store) {
+        Option.Some { value: all } => {
+            let _ = instances_swap<T>(mut all, index, Option.Some { value })
+            let _ = std.hot.try_box_put<Instances<T>>(store, move all)
+        },
+        Option.None => {},
+    }
+}
+
+/// Defines a JavaScript class whose constructor is a `@derive(napi.Constructor)` wrapper.
+pub fn define_class(env: Env, name: str, ctor: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let bytes: [u8] = name
+    let st = Napi.blood_napi_define_class(env, bytes, ctor, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+/// Adds an instance method, a `@derive(napi.Method)` wrapper, to a class.
+pub fn define_method(env: Env, class_value: Value, name: str, cb: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>) -> () needs { Napi } fails { Error } {
+    let bytes: [u8] = name
+    let st = Napi.blood_napi_define_method(env, class_value, bytes, cb)
+    if st != 0i32 { fail Error { status: st } }
+}
+
+/// Sets `object[name] = value`; use it to export a class or add a static member.
+pub fn set_property(env: Env, object: Value, name: str, value: Value) -> () needs { Napi } fails { Error } {
+    let bytes: [u8] = name
+    let st = Napi.blood_napi_set_named_property(env, object, bytes, value)
+    if st != 0i32 { fail Error { status: st } }
+}
+
+/// Creates a JavaScript function from a `@derive(napi.Export)` wrapper.
+pub fn create_function(env: Env, name: str, cb: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>) -> Value needs { Napi } fails { Error } {
+    let out = Value.null()
+    let bytes: [u8] = name
+    let st = Napi.blood_napi_create_function(env, bytes, cb, Option.None, mut out)
+    if st != 0i32 { fail Error { status: st } }
+    out
+}
+
+/// Exports a `@derive(napi.Export)` wrapper as `object[name]`.
+pub fn define_function(env: Env, object: Value, name: str, cb: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>) -> () needs { Napi } fails { Error } {
+    let f = create_function(env, name, cb)?
+    set_property(env, object, name, f)?
+}
+
+/// `@derive(napi.Export)` on a function writes `Export_for_<fn>`, the Node-API
+/// callback that decodes the arguments, calls the function and encodes the result.
+@deriver(derive_napi, uses: [
+    Env,
+    CallbackInfo,
+    Value,
+    Value.null,
+    check_args,
+    throw_blood_error,
+    get_i8,
+    get_i16,
+    get_i32,
+    get_i64,
+    get_u8,
+    get_u16,
+    get_u32,
+    get_u64,
+    get_f32,
+    get_f64,
+    get_bool,
+    get_str,
+    put_i8,
+    put_i16,
+    put_i32,
+    put_i64,
+    put_u8,
+    put_u16,
+    put_u32,
+    put_u64,
+    put_f32,
+    put_f64,
+    put_bool,
+    put_str,
+    put_unit,
+    get_option_i8,
+    get_option_i16,
+    get_option_i32,
+    get_option_i64,
+    get_option_u8,
+    get_option_u16,
+    get_option_u32,
+    get_option_u64,
+    get_option_f32,
+    get_option_f64,
+    get_option_bool,
+    get_option_str,
+    put_option_i8,
+    put_option_i16,
+    put_option_i32,
+    put_option_i64,
+    put_option_u8,
+    put_option_u16,
+    put_option_u32,
+    put_option_u64,
+    put_option_f32,
+    put_option_f64,
+    put_option_bool,
+    put_option_str,
+    get_vec_i8,
+    get_vec_i16,
+    get_vec_i32,
+    get_vec_i64,
+    get_vec_u8,
+    get_vec_u16,
+    get_vec_u32,
+    get_vec_u64,
+    get_vec_f32,
+    get_vec_f64,
+    get_vec_bool,
+    get_vec_str,
+    put_vec_i8,
+    put_vec_i16,
+    put_vec_i32,
+    put_vec_i64,
+    put_vec_u8,
+    put_vec_u16,
+    put_vec_u32,
+    put_vec_u64,
+    put_vec_f32,
+    put_vec_f64,
+    put_vec_bool,
+    put_vec_str,
+    get_buffer,
+    put_buffer,
+    get_option_buffer,
+    put_option_buffer,
+    get_object,
+    put_object,
+    is_finalize,
+    class_drop,
+    class_wrap,
+    class_handle,
+    class_take,
+    class_put,
+])
+pub trait Export {
+    fn marker() -> str
+}
+
+/// `@derive(napi.Constructor)` on a function that returns a struct writes
+/// `Constructor_for_<fn>`, the callback behind `new Class(...)`. The returned
+/// value belongs to the JavaScript instance and is dropped when the instance is
+/// garbage collected. Register it with `napi.define_class`.
+@deriver(derive_constructor, uses: [
+    Env,
+    CallbackInfo,
+    Value,
+    Value.null,
+    check_args,
+    throw_blood_error,
+    get_i8,
+    get_i16,
+    get_i32,
+    get_i64,
+    get_u8,
+    get_u16,
+    get_u32,
+    get_u64,
+    get_f32,
+    get_f64,
+    get_bool,
+    get_str,
+    put_i8,
+    put_i16,
+    put_i32,
+    put_i64,
+    put_u8,
+    put_u16,
+    put_u32,
+    put_u64,
+    put_f32,
+    put_f64,
+    put_bool,
+    put_str,
+    put_unit,
+    get_option_i8,
+    get_option_i16,
+    get_option_i32,
+    get_option_i64,
+    get_option_u8,
+    get_option_u16,
+    get_option_u32,
+    get_option_u64,
+    get_option_f32,
+    get_option_f64,
+    get_option_bool,
+    get_option_str,
+    put_option_i8,
+    put_option_i16,
+    put_option_i32,
+    put_option_i64,
+    put_option_u8,
+    put_option_u16,
+    put_option_u32,
+    put_option_u64,
+    put_option_f32,
+    put_option_f64,
+    put_option_bool,
+    put_option_str,
+    get_vec_i8,
+    get_vec_i16,
+    get_vec_i32,
+    get_vec_i64,
+    get_vec_u8,
+    get_vec_u16,
+    get_vec_u32,
+    get_vec_u64,
+    get_vec_f32,
+    get_vec_f64,
+    get_vec_bool,
+    get_vec_str,
+    put_vec_i8,
+    put_vec_i16,
+    put_vec_i32,
+    put_vec_i64,
+    put_vec_u8,
+    put_vec_u16,
+    put_vec_u32,
+    put_vec_u64,
+    put_vec_f32,
+    put_vec_f64,
+    put_vec_bool,
+    put_vec_str,
+    get_buffer,
+    put_buffer,
+    get_option_buffer,
+    put_option_buffer,
+    get_object,
+    put_object,
+    is_finalize,
+    class_drop,
+    class_wrap,
+    class_handle,
+    class_take,
+    class_put,
+])
+pub trait Constructor {
+    fn marker() -> str
+}
+
+/// `@derive(napi.Method)` on a function whose first parameter is the class
+/// struct writes `Method_for_<fn>`, an instance method. Declare the first
+/// parameter `mut` to change the instance. Register it with `napi.define_method`.
+@deriver(derive_method, uses: [
+    Env,
+    CallbackInfo,
+    Value,
+    Value.null,
+    check_args,
+    throw_blood_error,
+    get_i8,
+    get_i16,
+    get_i32,
+    get_i64,
+    get_u8,
+    get_u16,
+    get_u32,
+    get_u64,
+    get_f32,
+    get_f64,
+    get_bool,
+    get_str,
+    put_i8,
+    put_i16,
+    put_i32,
+    put_i64,
+    put_u8,
+    put_u16,
+    put_u32,
+    put_u64,
+    put_f32,
+    put_f64,
+    put_bool,
+    put_str,
+    put_unit,
+    get_option_i8,
+    get_option_i16,
+    get_option_i32,
+    get_option_i64,
+    get_option_u8,
+    get_option_u16,
+    get_option_u32,
+    get_option_u64,
+    get_option_f32,
+    get_option_f64,
+    get_option_bool,
+    get_option_str,
+    put_option_i8,
+    put_option_i16,
+    put_option_i32,
+    put_option_i64,
+    put_option_u8,
+    put_option_u16,
+    put_option_u32,
+    put_option_u64,
+    put_option_f32,
+    put_option_f64,
+    put_option_bool,
+    put_option_str,
+    get_vec_i8,
+    get_vec_i16,
+    get_vec_i32,
+    get_vec_i64,
+    get_vec_u8,
+    get_vec_u16,
+    get_vec_u32,
+    get_vec_u64,
+    get_vec_f32,
+    get_vec_f64,
+    get_vec_bool,
+    get_vec_str,
+    put_vec_i8,
+    put_vec_i16,
+    put_vec_i32,
+    put_vec_i64,
+    put_vec_u8,
+    put_vec_u16,
+    put_vec_u32,
+    put_vec_u64,
+    put_vec_f32,
+    put_vec_f64,
+    put_vec_bool,
+    put_vec_str,
+    get_buffer,
+    put_buffer,
+    get_option_buffer,
+    put_option_buffer,
+    get_object,
+    put_object,
+    is_finalize,
+    class_drop,
+    class_wrap,
+    class_handle,
+    class_take,
+    class_put,
+])
+pub trait Method {
+    fn marker() -> str
+}
+
+/// The helper suffix of a type the scalar helpers cover, or `""` for any other.
+priv fn scalar_suffix(s: std.meta.Schema, ty: std.meta.Ty) -> str {
+    match std.meta.ty_node(s, ty) {
+        std.meta.TyNode.Bool => "bool",
+        std.meta.TyNode.Str => "str",
+        std.meta.TyNode.Scalar { kind } => match kind {
+            std.meta.Scalar.I8 => "i8",
+            std.meta.Scalar.I16 => "i16",
+            std.meta.Scalar.I32 => "i32",
+            std.meta.Scalar.I64 => "i64",
+            std.meta.Scalar.U8 => "u8",
+            std.meta.Scalar.U16 => "u16",
+            std.meta.Scalar.U32 => "u32",
+            std.meta.Scalar.U64 => "u64",
+            std.meta.Scalar.F32 => "f32",
+            std.meta.Scalar.F64 => "f64",
+            _ => "",
+        },
+        _ => "",
+    }
+}
+
+priv fn is_buffer_ty(s: std.meta.Schema, ty: std.meta.Ty) -> bool {
+    std.meta.is_instance(s, ty, "napi.Buffer", 0u64)
+}
+
+/// The helper that converts a type: `napi.<dir>_<suffix>` for scalars, strings
+/// and buffers, alone or in one `Option` or `Vec`, and the generic
+/// `napi.<dir>_object` for every other type, which must implement `napi.Object`.
+priv fn helper_name(s: std.meta.Schema, ty: std.meta.Ty, dir: str) -> str {
+    match std.meta.instance_item(s, ty, "std.Option") {
+        std.Option.Some { value: inner } => {
+            let suffix = scalar_suffix(s, inner)
+            if suffix != "" { return "napi.${dir}_option_${suffix}" }
+            if is_buffer_ty(s, inner) { return "napi.${dir}_option_buffer" }
+            return "napi.${dir}_object"
+        },
+        std.Option.None => (),
+    }
+    match std.meta.instance_item(s, ty, "std.Vec") {
+        std.Option.Some { value: inner } => {
+            let suffix = scalar_suffix(s, inner)
+            if suffix != "" { return "napi.${dir}_vec_${suffix}" }
+            return "napi.${dir}_object"
+        },
+        std.Option.None => (),
+    }
+    let suffix = scalar_suffix(s, ty)
+    if suffix != "" { return "napi.${dir}_${suffix}" }
+    if is_buffer_ty(s, ty) { return "napi.${dir}_buffer" }
+    "napi.${dir}_object"
+}
+
+priv fn get_helper_name(s: std.meta.Schema, ty: std.meta.Ty) -> str fails { std.meta.Refused } {
+    if std.meta.ty_node(s, ty) is std.meta.TyNode.Unit {
+        fail std.meta.Refused { field: "", reason: "unsupported parameter type `()`" }
+    }
+    helper_name(s, ty, "get")
+}
+
+priv fn put_helper_name(s: std.meta.Schema, ty: std.meta.Ty) -> str {
+    if std.meta.ty_node(s, ty) is std.meta.TyNode.Unit { return "napi.put_unit" }
+    helper_name(s, ty, "put")
+}
+
+/// What a derived callback is: a plain function, a class constructor, or an
+/// instance method whose first parameter is the instance.
+@derive(Copy, Eq)
+priv enum Role { Function, Constructor, Method }
+
+@budget(max_steps: 1000000)
+pub fn derive_napi(s: std.meta.Schema) -> std.meta.DerivePlan {
+    try {
+        derive_callback(s, Role.Function, "napi.Export")?
+    } catch {
+        std.meta.Refused { field, reason } => std.meta.DerivePlan.Refuse { field, reason },
+    }
+}
+
+@budget(max_steps: 1000000)
+pub fn derive_constructor(s: std.meta.Schema) -> std.meta.DerivePlan {
+    try {
+        derive_callback(s, Role.Constructor, "napi.Constructor")?
+    } catch {
+        std.meta.Refused { field, reason } => std.meta.DerivePlan.Refuse { field, reason },
+    }
+}
+
+@budget(max_steps: 1000000)
+pub fn derive_method(s: std.meta.Schema) -> std.meta.DerivePlan {
+    try {
+        derive_callback(s, Role.Method, "napi.Method")?
+    } catch {
+        std.meta.Refused { field, reason } => std.meta.DerivePlan.Refuse { field, reason },
+    }
+}
+
+priv fn propagate(mut b: std.meta.Builder, value: std.meta.Expr) -> std.meta.Expr {
+    std.meta.push_expr(mut b, std.meta.ExprNode.Propagate { value })
+}
+
+priv fn derive_callback(s: std.meta.Schema, role: Role, what: str) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    let info = std.meta.def_info(s, s.target)
+    let std.meta.DefShape.Fn { sig, .. } = info.shape else {
+        fail std.meta.Refused { field: info.name.clone(), reason: "only a function derives `${what}`" }
+    }
+    let target = s.target
+    let b = std.meta.builder(s)
+    let env_t = std.meta.named_ty(mut b, std.meta.declared_use(s, "napi.Env")?)
+    let cb_t = std.meta.named_ty(mut b, std.meta.declared_use(s, "napi.CallbackInfo")?)
+    let value_t = std.meta.named_ty(mut b, std.meta.declared_use(s, "napi.Value")?)
+    let check_fn = std.meta.declared_use(s, "napi.check_args")?
+    let throw_fn = std.meta.declared_use(s, "napi.throw_blood_error")?
+    let null_fn = std.meta.declared_use(s, "napi.Value.null")?
+    let env = std.meta.param(mut b, 0u32)
+    let cb = std.meta.param(mut b, 1u32)
+
+    // A method's first parameter is the instance, not a JavaScript argument.
+    let first: u64 = if role == Role.Method { 1u64 } else { 0u64 }
+    if role == Role.Method {
+        if sig.params.len() == 0u64 {
+            fail std.meta.Refused { field: info.name.clone(), reason: "a method takes the class instance as its first parameter" }
+        }
+        if !(std.meta.ty_node(s, sig.params[0].ty) is std.meta.TyNode.Named { .. }) {
+            fail std.meta.Refused { field: sig.params[0].name.clone(), reason: "the first parameter of a method must be the class struct" }
+        }
+        if sig.params[0].convention is std.meta.Convention.Move {
+            fail std.meta.Refused { field: sig.params[0].name.clone(), reason: "a method cannot take the class instance by `move`" }
+        }
+    }
+    if role == Role.Constructor {
+        if !(std.meta.ty_node(s, sig.return_type) is std.meta.TyNode.Named { .. }) {
+            fail std.meta.Refused { field: info.name.clone(), reason: "a constructor must return the class struct" }
+        }
+    }
+
+    // Convert each argument into a local, remembering (name, type, expression).
+    let names: Vec<str> = []
+    let tys: Vec<std.meta.Ty> = []
+    let decoded: Vec<std.meta.Expr> = []
+    for i in first..sig.params.len() {
+        let p = sig.params[i]
+        if std.meta.is_inout(p.convention) {
+            fail std.meta.Refused { field: p.name.clone(), reason: "exported functions cannot take `mut` parameters" }
+        }
+        let helper_path = get_helper_name(s, p.ty)?
+        let helper = std.meta.declared_use(s, helper_path)?
+        let idx = std.meta.u64_lit(mut b, i - first)
+        let call = std.meta.fn_call(mut b, helper, [
+            std.meta.read_arg(env),
+            std.meta.read_arg(cb),
+            std.meta.read_arg(idx),
+        ])
+        names.push(std.meta.numbered("__napi_arg_", i))
+        tys.push(p.ty)
+        decoded.push(propagate(mut b, call))
+    }
+
+    // Build target call args from locals.
+    let call_args: Vec<std.meta.CallArg> = []
+    if role == Role.Method {
+        let self_local = std.meta.local(mut b, "__napi_self")
+        call_args.push(std.meta.CallArg { convention: sig.params[0].convention, value: self_local })
+    }
+    for i in 0..names.len() {
+        let loc = std.meta.local(mut b, names[i])
+        let convention = if sig.params[first + i].convention is std.meta.Convention.Move {
+            std.meta.Convention.Move
+        } else {
+            std.meta.Convention.Read
+        };
+        call_args.push(std.meta.CallArg { convention, value: loc })
+    }
+    let target_call = std.meta.fn_call(mut b, target, call_args)
+    let called: std.meta.Expr = if sig.fails.len() != 0 { propagate(mut b, target_call) } else { target_call };
+
+    // Convert the return value.
+    let final_body: std.meta.Expr = if role == Role.Constructor {
+        // The new value moves into the instance; the callback returns `this`.
+        let wrap_fn = std.meta.declared_use(s, "napi.class_wrap")?
+        let wrap_call = std.meta.fn_call(mut b, wrap_fn, [
+            std.meta.read_arg(env),
+            std.meta.read_arg(cb),
+            std.meta.CallArg { convention: std.meta.Convention.Move, value: called },
+        ])
+        propagate(mut b, wrap_call)
+    } else {
+        let put_fn = std.meta.declared_use(s, put_helper_name(s, sig.return_type))?
+        if std.meta.ty_node(s, sig.return_type) is std.meta.TyNode.Unit {
+            let put_call = std.meta.fn_call(mut b, put_fn, [std.meta.read_arg(env)])
+            let prop_put = propagate(mut b, put_call)
+            std.meta.block_tail(mut b, [called], prop_put)
+        } else {
+            let put_call = std.meta.fn_call(mut b, put_fn, [std.meta.read_arg(env), std.meta.read_arg(called)])
+            propagate(mut b, put_call)
+        }
+    };
+
+    // A method borrows the instance for the call and always gives it back.
+    let with_self: std.meta.Expr = if role == Role.Method {
+        let self_ty = sig.params[0].ty
+        let handle_fn = std.meta.declared_use(s, "napi.class_handle")?
+        let take_fn = std.meta.declared_use(s, "napi.class_take")?
+        let put_back_fn = std.meta.declared_use(s, "napi.class_put")?
+        let raw_for_put = std.meta.local(mut b, "__napi_raw")
+        let self_for_put = std.meta.local(mut b, "__napi_self")
+        let put_back = std.meta.fn_call(mut b, put_back_fn, [
+            std.meta.read_arg(raw_for_put),
+            std.meta.CallArg { convention: std.meta.Convention.Move, value: self_for_put },
+        ])
+        let guarded = std.meta.push_expr(mut b, std.meta.ExprNode.Defer { action: put_back, body: final_body })
+        let raw_for_take = std.meta.local(mut b, "__napi_raw")
+        let take_call = std.meta.push_expr(mut b, std.meta.ExprNode.Call {
+            callee: take_fn,
+            type_args: [self_ty],
+            has_member: false,
+            member: "",
+            args: [std.meta.read_arg(raw_for_take)],
+        })
+        let take_prop = propagate(mut b, take_call)
+        let with_value = std.meta.let_expr(mut b, "__napi_self", self_ty, take_prop, guarded)
+        let handle_call = std.meta.fn_call(mut b, handle_fn, [std.meta.read_arg(env), std.meta.read_arg(cb)])
+        let handle_prop = propagate(mut b, handle_call)
+        let u64_t = std.meta.u64_ty(mut b)
+        std.meta.let_expr(mut b, "__napi_raw", u64_t, handle_prop, with_value)
+    } else {
+        final_body
+    };
+
+    // Wrap decoded lets around the final body, in reverse order.
+    let body: std.meta.Expr = with_self;
+    for k in 0..names.len() {
+        let i = names.len() - 1 - k
+        body = std.meta.let_expr(mut b, names[i], tys[i], decoded[i], body)
+    }
+
+    // Check argument count first.
+    let n_lit = std.meta.u64_lit(mut b, sig.params.len() - first)
+    let check_call = std.meta.fn_call(mut b, check_fn, [
+        std.meta.read_arg(env),
+        std.meta.read_arg(cb),
+        std.meta.read_arg(n_lit),
+    ])
+    let check_prop = propagate(mut b, check_call)
+    let try_body = std.meta.block_tail(mut b, [check_prop], body)
+
+    // Catch any failure, throw a JS error, and return null.
+    let throw_call = std.meta.fn_call(mut b, throw_fn, [std.meta.read_arg(env)])
+    let null_call = std.meta.fn_call(mut b, null_fn, [])
+    let catch_body = std.meta.block_tail(mut b, [throw_call], null_call)
+    let wild = std.meta.wild_pat(mut b)
+    let arm = std.meta.arm(mut b, wild, catch_body)
+    let try_expr = std.meta.push_expr(mut b, std.meta.ExprNode.Try {
+        body: try_body,
+        arms: [arm],
+        pass_on: false,
+    })
+
+    // A constructor callback is also its class's finalizer.
+    let whole: std.meta.Expr = if role == Role.Constructor {
+        let is_fin_fn = std.meta.declared_use(s, "napi.is_finalize")?
+        let drop_fn = std.meta.declared_use(s, "napi.class_drop")?
+        let is_fin = std.meta.fn_call(mut b, is_fin_fn, [std.meta.read_arg(env)])
+        let drop_call = std.meta.push_expr(mut b, std.meta.ExprNode.Call {
+            callee: drop_fn,
+            type_args: [sig.return_type],
+            has_member: false,
+            member: "",
+            args: [std.meta.read_arg(cb)],
+        })
+        let null_after = std.meta.fn_call(mut b, null_fn, [])
+        let finalize = std.meta.block_tail(mut b, [drop_call], null_after)
+        std.meta.if_expr(mut b, is_fin, finalize, try_expr)
+    } else {
+        try_expr
+    };
+
+    let attrs: Vec<std.meta.AttrArg> = []
+    let params: Vec<std.meta.ParamSig> = [
+        std.meta.ParamSig { name: "env", ty: env_t, convention: std.meta.Convention.Read, attrs, refined: Option.None },
+        std.meta.ParamSig { name: "info", ty: cb_t, convention: std.meta.Convention.Read, attrs: [], refined: Option.None },
+    ]
+    std.meta.define(b, params, value_t, whole)
+}
+
+@budget(max_steps: 1000000)
+pub fn derive_object(s: std.meta.Schema) -> std.meta.DerivePlan {
+    try {
+        derive_object_inner(s)?
+    } catch {
+        std.meta.Refused { field, reason } => std.meta.DerivePlan.Refuse { field, reason },
+    }
+}
+
+priv fn derive_object_inner(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    let info = std.meta.def_info(s, s.target)
+    let std.meta.DefShape.Struct { fields, .. } = info.shape else {
+        fail std.meta.Refused { field: info.name.clone(), reason: "only a struct derives `napi.Object`" }
+    }
+    std.meta.check_target_non_generic(s, "napi.Object")?
+    let b = std.meta.builder(s)
+    let trait_def = s.trait_def
+    let props_t = std.meta.named_ty(mut b, std.meta.declared_use(s, "napi.JsProps")?)
+    let new_fn = std.meta.declared_use(s, "napi.JsProps.new")?
+    let push_fn = std.meta.declared_use(s, "napi.JsProps.push")?
+    let take_fn = std.meta.declared_use(s, "napi.JsProps.take")?
+    let into_fn = std.meta.declared_use(s, "napi.JsProps.into_object")?
+    let from_fn = std.meta.declared_use(s, "napi.JsProps.from_value")?
+
+    // to_js: push one property per field, then wrap them in an object.
+    let steps: Vec<std.meta.Step> = []
+    let new_call = std.meta.fn_call(mut b, new_fn, [])
+    steps.push(std.meta.Step.Let { name: "__napi_props", ty: props_t, value: new_call })
+    for i in 0..fields.len() {
+        let f = fields[i]
+        let this = std.meta.param(mut b, 0u32)
+        let read = std.meta.field_expr(mut b, this, f.name)
+        let item = std.meta.trait_call_typed(mut b, trait_def, "to_js", [f.ty], [std.meta.read_arg(read)])
+        let props = std.meta.local(mut b, "__napi_props")
+        let key = std.meta.str_lit(mut b, f.name)
+        let push = std.meta.fn_call(mut b, push_fn, [
+            std.meta.inout_arg(props),
+            std.meta.read_arg(key),
+            std.meta.CallArg { convention: std.meta.Convention.Move, value: item },
+        ])
+        steps.push(std.meta.Step.Do { expr: push })
+    }
+    let done_props = std.meta.local(mut b, "__napi_props")
+    let into_call = std.meta.fn_call(mut b, into_fn, [
+        std.meta.CallArg { convention: std.meta.Convention.Move, value: done_props },
+    ])
+    let to_body = std.meta.seq(mut b, steps, into_call)
+
+    // from_js: take each field's property out of the object.
+    let inits: Vec<std.meta.FieldInit> = []
+    for i in 0..fields.len() {
+        let f = fields[i]
+        let props = std.meta.local(mut b, "__napi_props")
+        let key = std.meta.str_lit(mut b, f.name)
+        let taken = std.meta.fn_call(mut b, take_fn, [std.meta.inout_arg(props), std.meta.read_arg(key)])
+        let conv = std.meta.trait_call_typed(mut b, trait_def, "from_js", [f.ty], [
+            std.meta.CallArg { convention: std.meta.Convention.Move, value: taken },
+        ])
+        inits.push(std.meta.FieldInit { name: f.name.clone(), value: propagate(mut b, conv) })
+    }
+    let record = std.meta.quote_record(mut b, s.target, inits)
+    let source = std.meta.param(mut b, 0u32)
+    let from_call = std.meta.fn_call(mut b, from_fn, [
+        std.meta.CallArg { convention: std.meta.Convention.Move, value: source },
+    ])
+    let from_prop = propagate(mut b, from_call)
+    let from_body = std.meta.let_expr(mut b, "__napi_props", props_t, from_prop, record)
+
+    std.meta.emit(b, [
+        std.meta.ImplFn { name: "to_js", overflow: std.meta.OverflowMode.Default, body: to_body },
+        std.meta.ImplFn { name: "from_js", overflow: std.meta.OverflowMode.Default, body: from_body },
+    ])
+}

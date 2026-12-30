@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Keep in step with the toolchain that package.lock was written with.
+  BLOOD_VERSION: 0.0.25
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Node ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node-version: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install Blood
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/install-blood.sh" https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh "$RUNNER_TEMP/install-blood.sh" --version "$BLOOD_VERSION"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - run: npm ci
+
+      - name: Fetch the Blood packages pinned in package.lock
+        run: blood pkg fetch
+
+      - run: npm run build
+
+      - name: Registration is committed and up to date
+        run: git diff --exit-code src/napi_generated.blood
+
+      - run: npm test

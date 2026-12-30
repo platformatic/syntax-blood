@@ -1,0 +1,7 @@
+Package {
+    name: "syntax_blood"
+    src: "src"
+    caps: []
+    deps: [Dep { name: "napi", source: .Path { path: "./napi" }, allow_ffi: true }, Dep { name: "syntax", source: .Blood }]
+    ffi: Ffi { symbols: ["blood_napi_cb_*", "napi_register_module_v1", "node_api_*"] }
+}
