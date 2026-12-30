@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "highlight.js": "^11.11.1",
-    "napi-blood": "^0.2.1"
+    "napi-blood": "^0.3.0"
   },
   "napi": {
     "binaryName": "syntax-blood",
