@@ -23,7 +23,7 @@ permissions:
 
 env:
   # Keep in step with ci.yml.
-  BLOOD_VERSION: 0.0.25
+  BLOOD_VERSION: 0.0.26
 
 jobs:
   build:

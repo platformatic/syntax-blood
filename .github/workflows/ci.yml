@@ -10,7 +10,7 @@ permissions:
 
 env:
   # Keep in step with the toolchain that package.lock was written with.
-  BLOOD_VERSION: 0.0.25
+  BLOOD_VERSION: 0.0.26
 
 jobs:
   test:

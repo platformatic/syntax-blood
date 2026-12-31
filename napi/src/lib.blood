@@ -68,6 +68,13 @@ extern service Napi {
     fn blood_napi_define_method(env: Env, class_value: Value, name: [u8], cb: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>) -> i32 = "blood_napi_define_method"
     fn blood_napi_wrap(env: Env, info: CallbackInfo, handle: u64, mut result: Value) -> i32 = "blood_napi_wrap"
     fn blood_napi_unwrap(env: Env, info: CallbackInfo, mut out: u64) -> i32 = "blood_napi_unwrap"
+    fn blood_napi_async_phase(env: Env, info: CallbackInfo) -> i32 = "blood_napi_async_phase"
+    fn blood_napi_async_job(info: CallbackInfo) -> u64 = "blood_napi_async_job"
+    fn blood_napi_async_settles(info: CallbackInfo) -> i32 = "blood_napi_async_settles"
+    fn blood_napi_async_env(info: CallbackInfo) -> u64 = "blood_napi_async_env"
+    fn blood_napi_async_start(env: Env, info: CallbackInfo, job: u64, mut result: Value) -> i32 = "blood_napi_async_start"
+    fn blood_napi_async_resolve(info: CallbackInfo, value: Value) -> i32 = "blood_napi_async_resolve"
+    fn blood_napi_async_reject(info: CallbackInfo, code: [u8], message: [u8]) -> i32 = "blood_napi_async_reject"
 }
 
 pub fn check_args(env: Env, info: CallbackInfo, want: u64) -> () needs { Napi } fails { Error } {
@@ -1238,6 +1245,142 @@ pub fn class_put<T: std.Storable>(raw: u64, move value: T) needs { Napi } {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Async functions
+// ---------------------------------------------------------------------------
+
+/// What an async call has produced so far.
+pub enum AsyncOutcome {
+    Pending,
+    Done { value: JsValue },
+    Failed { code: str, message: str },
+}
+
+/// One call of a `@derive(napi.Async)` function. The arguments are copied out
+/// of the engine on the JavaScript thread, the function runs on a thread of
+/// the libuv pool, and the outcome is copied back in on the JavaScript thread.
+pub struct AsyncJob { args: Vec<JsValue>, outcome: AsyncOutcome }
+
+/// The arguments of an async call, as plain data.
+pub struct AsyncArgs { items: Vec<JsValue> }
+
+const ASYNC_PHASE_RUN: i32 = 1i32
+
+/// Whether an async callback is being called from JavaScript. Otherwise the
+/// runtime is calling it again for a later step of a call, `info` names the
+/// call and `env` must not be used.
+pub fn async_is_call(env: Env, info: CallbackInfo) -> bool needs { Napi } {
+    Napi.blood_napi_async_phase(env, info) == 0i32
+}
+
+/// Whether an async callback is being called on a pool thread to do the work.
+pub fn async_is_run(env: Env, info: CallbackInfo) -> bool needs { Napi } {
+    Napi.blood_napi_async_phase(env, info) == ASYNC_PHASE_RUN
+}
+
+/// What an async callback returns from its later steps. Nothing reads it, but
+/// a callback must not return a null handle.
+pub fn async_ignored(info: CallbackInfo) -> Value { Value { raw: info.raw } }
+
+/// Copies the `want` arguments of a call, queues the work and returns the promise.
+pub fn async_start(env: Env, info: CallbackInfo, want: u64) -> Value needs { Napi } fails { Error } {
+    check_args(env, info, want)?
+    let args = Vec.new<JsValue>()
+    for i in 0..want {
+        let v = get_arg(env, info, i)?
+        args.push(get_js_value(env, v)?)
+    }
+    let job = match std.hot.try_box_new_shared<AsyncJob>(AsyncJob { args, outcome: AsyncOutcome.Pending }) {
+        .Ok(handle) => handle,
+        .Err(_) => fail Error { status: -6 },
+    }
+    let out = Value.null()
+    let st = Napi.blood_napi_async_start(env, info, job, mut out)
+    if st != 0i32 {
+        let _ = std.hot.try_box_drop<AsyncJob>(job)
+        fail Error { status: st }
+    }
+    out
+}
+
+/// Takes the arguments of the call out of its job.
+pub fn async_args(info: CallbackInfo) -> AsyncArgs needs { Napi } fails { Error } {
+    let job = Napi.blood_napi_async_job(info)
+    let state: AsyncJob = match std.hot.try_box_take<AsyncJob>(job) {
+        Option.Some { value: found } => found,
+        Option.None => fail Error { status: -5 },
+    }
+    let items = std.mem.replace(mut state.args, Vec.new<JsValue>())
+    let _ = std.hot.try_box_put<AsyncJob>(job, move state)
+    AsyncArgs { items }
+}
+
+/// Converts argument `index` to any `napi.Object` type.
+pub fn async_arg<T: Object>(mut args: AsyncArgs, index: u64) -> T fails { Error } {
+    if index >= args.items.len() { fail Error { status: -1 } }
+    let item = std.mem.replace(mut args.items[index], JsValue.Undefined)
+    let out: T = Object.from_js(move item)?
+    out
+}
+
+fn async_settle(info: CallbackInfo, move outcome: AsyncOutcome) needs { Napi } {
+    let job = Napi.blood_napi_async_job(info)
+    match std.hot.try_box_take<AsyncJob>(job) {
+        Option.Some { value: state } => {
+            state.outcome = outcome
+            let _ = std.hot.try_box_put<AsyncJob>(job, move state)
+        },
+        Option.None => {},
+    }
+}
+
+/// Records the value the promise resolves with.
+pub fn async_done<T: Object>(info: CallbackInfo, value: T) needs { Napi } {
+    let js: JsValue = Object.to_js(value)
+    async_settle(info, AsyncOutcome.Done { value: js })
+}
+
+/// Records that the promise resolves with `undefined`.
+pub fn async_done_unit(info: CallbackInfo) needs { Napi } {
+    async_settle(info, AsyncOutcome.Done { value: JsValue.Undefined })
+}
+
+/// Records the error the promise rejects with.
+pub fn async_fail(info: CallbackInfo, code: str, message: str) needs { Napi } {
+    async_settle(info, AsyncOutcome.Failed { code: code.clone(), message: message.clone() })
+}
+
+fn async_reject(info: CallbackInfo, code: str, message: str) needs { Napi } {
+    let code_bytes: [u8] = code
+    let message_bytes: [u8] = message
+    let _ = Napi.blood_napi_async_reject(info, code_bytes, message_bytes)
+}
+
+/// Runs on the JavaScript thread once the work is over: settles the promise
+/// with the recorded outcome, or only drops the job when the work trapped.
+pub fn async_finish(info: CallbackInfo) needs { Napi } {
+    let job = Napi.blood_napi_async_job(info)
+    let state = std.hot.try_box_into_inner<AsyncJob>(job)
+    if Napi.blood_napi_async_settles(info) == 0i32 { return }
+    let env = Env { raw: Napi.blood_napi_async_env(info) }
+    let outcome: AsyncOutcome = match state {
+        Option.Some { value: found } => found.outcome,
+        Option.None => AsyncOutcome.Pending,
+    }
+    match outcome {
+        AsyncOutcome.Done { value } => {
+            try {
+                let out = put_js_value(env, value)?
+                let _ = Napi.blood_napi_async_resolve(info, out)
+            } catch {
+                _ => async_reject(info, "ERR_BLOOD", "Blood native function failed"),
+            }
+        },
+        AsyncOutcome.Failed { code, message } => async_reject(info, code, message),
+        AsyncOutcome.Pending => async_reject(info, "ERR_BLOOD", "Blood native function failed"),
+    }
+}
+
 /// Defines a JavaScript class whose constructor is a `@derive(napi.Constructor)` wrapper.
 pub fn define_class(env: Env, name: str, ctor: std.ffi.CFn<fn(Env, CallbackInfo) -> Value>) -> Value needs { Napi } fails { Error } {
     let out = Value.null()
@@ -1370,6 +1513,18 @@ pub fn define_function(env: Env, object: Value, name: str, cb: std.ffi.CFn<fn(En
     class_handle,
     class_take,
     class_put,
+    throw_error,
+    async_is_call,
+    async_is_run,
+    async_start,
+    async_args,
+    async_arg,
+    async_done,
+    async_done_unit,
+    async_fail,
+    async_finish,
+    async_ignored,
+    AsyncArgs,
 ])
 pub trait Export {
     fn marker() -> str
@@ -1471,6 +1626,18 @@ pub trait Export {
     class_handle,
     class_take,
     class_put,
+    throw_error,
+    async_is_call,
+    async_is_run,
+    async_start,
+    async_args,
+    async_arg,
+    async_done,
+    async_done_unit,
+    async_fail,
+    async_finish,
+    async_ignored,
+    AsyncArgs,
 ])
 pub trait Constructor {
     fn marker() -> str
@@ -1571,8 +1738,135 @@ pub trait Constructor {
     class_handle,
     class_take,
     class_put,
+    throw_error,
+    async_is_call,
+    async_is_run,
+    async_start,
+    async_args,
+    async_arg,
+    async_done,
+    async_done_unit,
+    async_fail,
+    async_finish,
+    async_ignored,
+    AsyncArgs,
 ])
 pub trait Method {
+    fn marker() -> str
+}
+
+/// `@derive(napi.Async)` on a function writes `Async_for_<fn>`, a JavaScript
+/// function that returns a `Promise`. The arguments are copied before the call
+/// returns, the function runs on a thread of the libuv pool, and the promise
+/// settles with its result or its failure. Every parameter type and the
+/// return type must implement `napi.Object`. The function runs off the
+/// JavaScript thread, so it cannot use `napi.Env` or a class instance.
+@deriver(derive_async, uses: [
+    Env,
+    CallbackInfo,
+    Value,
+    Value.null,
+    check_args,
+    throw_blood_error,
+    get_i8,
+    get_i16,
+    get_i32,
+    get_i64,
+    get_u8,
+    get_u16,
+    get_u32,
+    get_u64,
+    get_f32,
+    get_f64,
+    get_bool,
+    get_str,
+    put_i8,
+    put_i16,
+    put_i32,
+    put_i64,
+    put_u8,
+    put_u16,
+    put_u32,
+    put_u64,
+    put_f32,
+    put_f64,
+    put_bool,
+    put_str,
+    put_unit,
+    get_option_i8,
+    get_option_i16,
+    get_option_i32,
+    get_option_i64,
+    get_option_u8,
+    get_option_u16,
+    get_option_u32,
+    get_option_u64,
+    get_option_f32,
+    get_option_f64,
+    get_option_bool,
+    get_option_str,
+    put_option_i8,
+    put_option_i16,
+    put_option_i32,
+    put_option_i64,
+    put_option_u8,
+    put_option_u16,
+    put_option_u32,
+    put_option_u64,
+    put_option_f32,
+    put_option_f64,
+    put_option_bool,
+    put_option_str,
+    get_vec_i8,
+    get_vec_i16,
+    get_vec_i32,
+    get_vec_i64,
+    get_vec_u8,
+    get_vec_u16,
+    get_vec_u32,
+    get_vec_u64,
+    get_vec_f32,
+    get_vec_f64,
+    get_vec_bool,
+    get_vec_str,
+    put_vec_i8,
+    put_vec_i16,
+    put_vec_i32,
+    put_vec_i64,
+    put_vec_u8,
+    put_vec_u16,
+    put_vec_u32,
+    put_vec_u64,
+    put_vec_f32,
+    put_vec_f64,
+    put_vec_bool,
+    put_vec_str,
+    get_buffer,
+    put_buffer,
+    get_option_buffer,
+    put_option_buffer,
+    get_object,
+    put_object,
+    is_finalize,
+    class_drop,
+    class_wrap,
+    class_handle,
+    class_take,
+    class_put,
+    throw_error,
+    async_is_call,
+    async_is_run,
+    async_start,
+    async_args,
+    async_arg,
+    async_done,
+    async_done_unit,
+    async_fail,
+    async_finish,
+    async_ignored,
+    AsyncArgs,
+])
+pub trait Async {
     fn marker() -> str
 }
 
@@ -1644,7 +1938,7 @@ priv fn put_helper_name(s: std.meta.Schema, ty: std.meta.Ty) -> str {
 /// What a derived callback is: a plain function, a class constructor, or an
 /// instance method whose first parameter is the instance.
 @derive(Copy, Eq)
-priv enum Role { Function, Constructor, Method }
+priv enum Role { Function, Constructor, Method, Async }
 
 @budget(max_steps: 1000000)
 pub fn derive_napi(s: std.meta.Schema) -> std.meta.DerivePlan {
@@ -1671,6 +1965,150 @@ pub fn derive_method(s: std.meta.Schema) -> std.meta.DerivePlan {
     } catch {
         std.meta.Refused { field, reason } => std.meta.DerivePlan.Refuse { field, reason },
     }
+}
+
+@budget(max_steps: 1000000)
+pub fn derive_async(s: std.meta.Schema) -> std.meta.DerivePlan {
+    try {
+        derive_callback(s, Role.Async, "napi.Async")?
+    } catch {
+        std.meta.Refused { field, reason } => std.meta.DerivePlan.Refuse { field, reason },
+    }
+}
+
+priv fn is_upper(c: u8) -> bool { c >= 65u8 && c <= 90u8 }
+priv fn is_lower(c: u8) -> bool { c >= 97u8 && c <= 122u8 }
+priv fn is_digit(c: u8) -> bool { c >= 48u8 && c <= 57u8 }
+
+/// `PixelLimit` as words in capitals joined by `sep`: `PIXEL_LIMIT`.
+priv fn name_words(name: str, sep: u8, upper: bool) -> str {
+    let bytes: [u8] = name
+    let out = std.text.Builder.new()
+    for i in 0..bytes.len() {
+        let c = bytes[i]
+        if c >= 128u8 { continue }
+        if is_upper(c) && i > 0u64 {
+            let prev = bytes[i - 1u64]
+            let next_lower = i + 1u64 < bytes.len() && is_lower(bytes[i + 1u64])
+            if is_lower(prev) || is_digit(prev) || (is_upper(prev) && next_lower) { out.push_byte(sep) }
+        }
+        if upper && is_lower(c) {
+            out.push_byte(c - 32u8)
+        } else if !upper && is_upper(c) {
+            out.push_byte(c + 32u8)
+        } else {
+            out.push_byte(c)
+        }
+    }
+    out.to_str()
+}
+
+/// The name of a failure type without a trailing `Error`: `ImageError` is
+/// `Image`, and `Error` alone is empty.
+priv fn failure_stem(name: str) -> str {
+    if !std.text.ends_with(name, "Error") { return name.clone() }
+    let bytes: [u8] = name
+    let out = std.text.Builder.new()
+    for i in 0..bytes.len() - 5u64 {
+        if bytes[i] < 128u8 { out.push_byte(bytes[i]) }
+    }
+    out.to_str()
+}
+
+/// The `code` of the JavaScript error a failure becomes: `ERR_NOT_FOUND` for
+/// a struct `NotFound`, `ERR_IMAGE_PIXEL_LIMIT` for `ImageError.PixelLimit`.
+priv fn failure_code(type_name: str, variant: str) -> str {
+    let stem = name_words(failure_stem(type_name), 95u8, true)
+    if variant == "" {
+        if stem == "" { return "ERR_BLOOD" }
+        return "ERR_${stem}"
+    }
+    let tail = name_words(variant, 95u8, true)
+    if stem == "" { return "ERR_${tail}" }
+    "ERR_${stem}_${tail}"
+}
+
+/// One `catch` arm that reports a failure with its code and message. The
+/// message is the failure's `message` field when it has one, or else its doc
+/// comment, or else its name in words.
+priv fn failure_arm(
+    s: std.meta.Schema,
+    mut b: std.meta.Builder,
+    ty: std.meta.Def,
+    variant: str,
+    fields: Vec<std.meta.Field>,
+    code: str,
+    doc: str,
+    name: str,
+    report: std.meta.Def,
+    ctx: std.meta.Expr,
+    null_fn: std.meta.Def,
+    null_args: Vec<std.meta.CallArg>,
+) -> std.meta.MatchArm {
+    let pat_fields: Vec<std.meta.PatField> = []
+    let has_message = false
+    for i in 0..fields.len() {
+        let f = fields[i]
+        if f.name == "message" && !f.private && std.meta.is_str(s, f.ty) {
+            has_message = true
+            pat_fields.push(std.meta.PatField { name: "message", pat: std.meta.bind_pat(mut b, "__napi_message") })
+        }
+    }
+    let pat = if variant == "" {
+        std.meta.push_pat(mut b, std.meta.PatNode.Struct { ty, fields: pat_fields })
+    } else {
+        std.meta.push_pat(mut b, std.meta.PatNode.Variant { ty, variant: variant.clone(), fields: pat_fields })
+    };
+    let message: std.meta.Expr = if has_message {
+        std.meta.local(mut b, "__napi_message")
+    } else if doc != "" {
+        std.meta.str_lit(mut b, doc)
+    } else {
+        std.meta.str_lit(mut b, name_words(name, 32u8, false))
+    };
+    let code_lit = std.meta.str_lit(mut b, code)
+    let report_call = std.meta.fn_call(mut b, report, [
+        std.meta.read_arg(ctx),
+        std.meta.read_arg(code_lit),
+        std.meta.read_arg(message),
+    ])
+    let null_call = std.meta.fn_call(mut b, null_fn, null_args)
+    let body = std.meta.block_tail(mut b, [report_call], null_call)
+    std.meta.arm(mut b, pat, body)
+}
+
+/// The `catch` arms for the failures a function declares. `napi.Error` and
+/// types the macro cannot take apart are left to the catch-all arm.
+priv fn failure_arms(
+    s: std.meta.Schema,
+    mut b: std.meta.Builder,
+    fails: Vec<std.meta.Def>,
+    report: std.meta.Def,
+    ctx: std.meta.Expr,
+    null_fn: std.meta.Def,
+    null_args: Vec<std.meta.CallArg>,
+) -> Vec<std.meta.MatchArm> {
+    let arms: Vec<std.meta.MatchArm> = []
+    for i in 0..fails.len() {
+        let info = std.meta.def_info(s, fails[i])
+        if info.path == "napi.Error" { continue }
+        if info.type_args.len() != 0u64 { continue }
+        match info.shape {
+            std.meta.DefShape.Struct { fields, .. } => {
+                let code = failure_code(info.name, "")
+                arms.push(failure_arm(s, mut b, fails[i], "", fields, code, info.doc, info.name, report, ctx, null_fn, null_args.clone()))
+            },
+            std.meta.DefShape.Enum { variants, .. } => {
+                for k in 0..variants.len() {
+                    let v = variants[k]
+                    let code = failure_code(info.name, v.name)
+                    arms.push(failure_arm(s, mut b, fails[i], v.name, v.fields, code, v.doc, v.name, report, ctx, null_fn, null_args.clone()))
+                }
+            },
+            _ => {},
+        }
+    }
+    arms
 }
 
 priv fn propagate(mut b: std.meta.Builder, value: std.meta.Expr) -> std.meta.Expr {
@@ -1721,14 +2159,29 @@ priv fn derive_callback(s: std.meta.Schema, role: Role, what: str) -> std.meta.D
         if std.meta.is_inout(p.convention) {
             fail std.meta.Refused { field: p.name.clone(), reason: "exported functions cannot take `mut` parameters" }
         }
-        let helper_path = get_helper_name(s, p.ty)?
-        let helper = std.meta.declared_use(s, helper_path)?
         let idx = std.meta.u64_lit(mut b, i - first)
-        let call = std.meta.fn_call(mut b, helper, [
-            std.meta.read_arg(env),
-            std.meta.read_arg(cb),
-            std.meta.read_arg(idx),
-        ])
+        let call: std.meta.Expr = if role == Role.Async {
+            if std.meta.ty_node(s, p.ty) is std.meta.TyNode.Unit {
+                fail std.meta.Refused { field: p.name.clone(), reason: "unsupported parameter type `()`" }
+            }
+            let arg_fn = std.meta.declared_use(s, "napi.async_arg")?
+            let args_local = std.meta.local(mut b, "__napi_args")
+            std.meta.push_expr(mut b, std.meta.ExprNode.Call {
+                callee: arg_fn,
+                type_args: [p.ty],
+                has_member: false,
+                member: "",
+                args: [std.meta.inout_arg(args_local), std.meta.read_arg(idx)],
+            })
+        } else {
+            let helper_path = get_helper_name(s, p.ty)?
+            let helper = std.meta.declared_use(s, helper_path)?
+            std.meta.fn_call(mut b, helper, [
+                std.meta.read_arg(env),
+                std.meta.read_arg(cb),
+                std.meta.read_arg(idx),
+            ])
+        };
         names.push(std.meta.numbered("__napi_arg_", i))
         tys.push(p.ty)
         decoded.push(propagate(mut b, call))
@@ -1762,6 +2215,25 @@ priv fn derive_callback(s: std.meta.Schema, role: Role, what: str) -> std.meta.D
             std.meta.CallArg { convention: std.meta.Convention.Move, value: called },
         ])
         propagate(mut b, wrap_call)
+    } else if role == Role.Async {
+        // The result is recorded in the job; the callback itself returns nothing.
+        let done: std.meta.Expr = if std.meta.ty_node(s, sig.return_type) is std.meta.TyNode.Unit {
+            let unit_fn = std.meta.declared_use(s, "napi.async_done_unit")?
+            let unit_call = std.meta.fn_call(mut b, unit_fn, [std.meta.read_arg(cb)])
+            std.meta.block_tail(mut b, [called], unit_call)
+        } else {
+            let done_fn = std.meta.declared_use(s, "napi.async_done")?
+            std.meta.push_expr(mut b, std.meta.ExprNode.Call {
+                callee: done_fn,
+                type_args: [sig.return_type],
+                has_member: false,
+                member: "",
+                args: [std.meta.read_arg(cb), std.meta.read_arg(called)],
+            })
+        };
+        let ignored_fn = std.meta.declared_use(s, "napi.async_ignored")?
+        let null_done = std.meta.fn_call(mut b, ignored_fn, [std.meta.read_arg(cb)])
+        std.meta.block_tail(mut b, [done], null_done)
     } else {
         let put_fn = std.meta.declared_use(s, put_helper_name(s, sig.return_type))?
         if std.meta.ty_node(s, sig.return_type) is std.meta.TyNode.Unit {
@@ -1812,8 +2284,12 @@ priv fn derive_callback(s: std.meta.Schema, role: Role, what: str) -> std.meta.D
         body = std.meta.let_expr(mut b, names[i], tys[i], decoded[i], body)
     }
 
-    // Check argument count first.
     let n_lit = std.meta.u64_lit(mut b, sig.params.len() - first)
+    if role == Role.Async {
+        return derive_async_steps(s, mut b, sig, body, n_lit)?
+    }
+
+    // Check argument count first.
     let check_call = std.meta.fn_call(mut b, check_fn, [
         std.meta.read_arg(env),
         std.meta.read_arg(cb),
@@ -1822,15 +2298,18 @@ priv fn derive_callback(s: std.meta.Schema, role: Role, what: str) -> std.meta.D
     let check_prop = propagate(mut b, check_call)
     let try_body = std.meta.block_tail(mut b, [check_prop], body)
 
-    // Catch any failure, throw a JS error, and return null.
+    // A declared failure throws an error with its own code and message. Any
+    // other failure throws the generic `ERR_BLOOD` error.
+    let throw_error_fn = std.meta.declared_use(s, "napi.throw_error")?
+    let arms = failure_arms(s, mut b, sig.fails, throw_error_fn, env, null_fn, [])
     let throw_call = std.meta.fn_call(mut b, throw_fn, [std.meta.read_arg(env)])
     let null_call = std.meta.fn_call(mut b, null_fn, [])
     let catch_body = std.meta.block_tail(mut b, [throw_call], null_call)
     let wild = std.meta.wild_pat(mut b)
-    let arm = std.meta.arm(mut b, wild, catch_body)
+    arms.push(std.meta.arm(mut b, wild, catch_body))
     let try_expr = std.meta.push_expr(mut b, std.meta.ExprNode.Try {
         body: try_body,
-        arms: [arm],
+        arms,
         pass_on: false,
     })
 
@@ -1856,6 +2335,81 @@ priv fn derive_callback(s: std.meta.Schema, role: Role, what: str) -> std.meta.D
     let attrs: Vec<std.meta.AttrArg> = []
     let params: Vec<std.meta.ParamSig> = [
         std.meta.ParamSig { name: "env", ty: env_t, convention: std.meta.Convention.Read, attrs, refined: Option.None },
+        std.meta.ParamSig { name: "info", ty: cb_t, convention: std.meta.Convention.Read, attrs: [], refined: Option.None },
+    ]
+    std.meta.define(b, params, value_t, whole)
+}
+
+/// The three steps of an async callback: called from JavaScript it queues the
+/// work and returns the promise, called on a pool thread it runs `body`, and
+/// called back on the JavaScript thread it settles the promise.
+priv fn derive_async_steps(
+    s: std.meta.Schema,
+    mut b: std.meta.Builder,
+    sig: std.meta.FnSig,
+    body: std.meta.Expr,
+    n_lit: std.meta.Expr,
+) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    let env_t = std.meta.named_ty(mut b, std.meta.declared_use(s, "napi.Env")?)
+    let cb_t = std.meta.named_ty(mut b, std.meta.declared_use(s, "napi.CallbackInfo")?)
+    let value_t = std.meta.named_ty(mut b, std.meta.declared_use(s, "napi.Value")?)
+    let args_t = std.meta.named_ty(mut b, std.meta.declared_use(s, "napi.AsyncArgs")?)
+    let null_fn = std.meta.declared_use(s, "napi.Value.null")?
+    let throw_fn = std.meta.declared_use(s, "napi.throw_blood_error")?
+    let fail_fn = std.meta.declared_use(s, "napi.async_fail")?
+    let env = std.meta.param(mut b, 0u32)
+    let cb = std.meta.param(mut b, 1u32)
+
+    // Run: take the arguments, call the function, record the outcome.
+    let args_fn = std.meta.declared_use(s, "napi.async_args")?
+    let args_call = std.meta.fn_call(mut b, args_fn, [std.meta.read_arg(cb)])
+    let args_prop = propagate(mut b, args_call)
+    let run_body = std.meta.let_expr(mut b, "__napi_args", args_t, args_prop, body)
+    let ignored_fn = std.meta.declared_use(s, "napi.async_ignored")?
+    let arms = failure_arms(s, mut b, sig.fails, fail_fn, cb, ignored_fn, [std.meta.read_arg(cb)])
+    let generic_code = std.meta.str_lit(mut b, "ERR_BLOOD")
+    let generic_message = std.meta.str_lit(mut b, "Blood native function failed")
+    let generic_call = std.meta.fn_call(mut b, fail_fn, [
+        std.meta.read_arg(cb),
+        std.meta.read_arg(generic_code),
+        std.meta.read_arg(generic_message),
+    ])
+    let null_failed = std.meta.fn_call(mut b, ignored_fn, [std.meta.read_arg(cb)])
+    let generic_body = std.meta.block_tail(mut b, [generic_call], null_failed)
+    let wild = std.meta.wild_pat(mut b)
+    arms.push(std.meta.arm(mut b, wild, generic_body))
+    let run = std.meta.push_expr(mut b, std.meta.ExprNode.Try { body: run_body, arms, pass_on: false })
+
+    // Settle.
+    let finish_fn = std.meta.declared_use(s, "napi.async_finish")?
+    let finish_call = std.meta.fn_call(mut b, finish_fn, [std.meta.read_arg(cb)])
+    let null_finished = std.meta.fn_call(mut b, ignored_fn, [std.meta.read_arg(cb)])
+    let settle = std.meta.block_tail(mut b, [finish_call], null_finished)
+
+    // Call.
+    let start_fn = std.meta.declared_use(s, "napi.async_start")?
+    let start_call = std.meta.fn_call(mut b, start_fn, [
+        std.meta.read_arg(env),
+        std.meta.read_arg(cb),
+        std.meta.read_arg(n_lit),
+    ])
+    let start_prop = propagate(mut b, start_call)
+    let throw_call = std.meta.fn_call(mut b, throw_fn, [std.meta.read_arg(env)])
+    let null_thrown = std.meta.fn_call(mut b, null_fn, [])
+    let thrown = std.meta.block_tail(mut b, [throw_call], null_thrown)
+    let start_wild = std.meta.wild_pat(mut b)
+    let start_arm = std.meta.arm(mut b, start_wild, thrown)
+    let start = std.meta.push_expr(mut b, std.meta.ExprNode.Try { body: start_prop, arms: [start_arm], pass_on: false })
+
+    let is_run_fn = std.meta.declared_use(s, "napi.async_is_run")?
+    let is_run = std.meta.fn_call(mut b, is_run_fn, [std.meta.read_arg(env), std.meta.read_arg(cb)])
+    let later = std.meta.if_expr(mut b, is_run, run, settle)
+    let is_call_fn = std.meta.declared_use(s, "napi.async_is_call")?
+    let is_call = std.meta.fn_call(mut b, is_call_fn, [std.meta.read_arg(env), std.meta.read_arg(cb)])
+    let whole = std.meta.if_expr(mut b, is_call, start, later)
+
+    let params: Vec<std.meta.ParamSig> = [
+        std.meta.ParamSig { name: "env", ty: env_t, convention: std.meta.Convention.Read, attrs: [], refined: Option.None },
         std.meta.ParamSig { name: "info", ty: cb_t, convention: std.meta.Convention.Read, attrs: [], refined: Option.None },
     ]
     std.meta.define(b, params, value_t, whole)

@@ -596,3 +596,179 @@ uint64_t blood_napi_instance_index(uint64_t token) {
     blood_instance* inst = (blood_instance*)(uintptr_t)token;
     return inst ? inst->index : 0;
 }
+
+/* ---- async functions ------------------------------------------------------ */
+
+/*
+ * A `@derive(napi.Async)` callback is called three times for one JavaScript
+ * call. From JavaScript it copies its arguments into a job, a shared
+ * `std.hot` box, and asks for the work to be queued. On a thread of the libuv
+ * pool the shim calls it again with a sentinel `env` and a `blood_async_req`
+ * in place of the callback info, and it runs the function. Back on the
+ * JavaScript thread the shim calls it a third time, and it settles the
+ * promise. `blood_napi_async_phase` tells the three apart.
+ */
+enum {
+    BLOOD_ASYNC_CALL = 0,
+    BLOOD_ASYNC_RUN = 1,
+    BLOOD_ASYNC_SETTLE = 2,
+    BLOOD_ASYNC_DISCARD = 3
+};
+
+typedef struct {
+    napi_callback cb;
+    uint64_t job;
+    void* work;
+    void* deferred;
+    napi_env env; /* only while settling */
+    int32_t phase;
+    int32_t settled;
+    int32_t trapped;
+    char trap_msg[256];
+} blood_async_req;
+
+static char blood_async_sentinel;
+
+int32_t blood_napi_async_phase(napi_env env, napi_callback_info info) {
+    if (env != (napi_env)&blood_async_sentinel) return BLOOD_ASYNC_CALL;
+    return info ? ((blood_async_req*)info)->phase : BLOOD_ASYNC_CALL;
+}
+
+/* Whether the callback is being run to settle the promise, not only to drop the job. */
+int32_t blood_napi_async_settles(napi_callback_info info) {
+    return info && ((blood_async_req*)info)->phase == BLOOD_ASYNC_SETTLE ? 1 : 0;
+}
+
+uint64_t blood_napi_async_job(napi_callback_info info) {
+    return info ? ((blood_async_req*)info)->job : 0;
+}
+
+uint64_t blood_napi_async_env(napi_callback_info info) {
+    return info ? (uint64_t)(uintptr_t)((blood_async_req*)info)->env : 0;
+}
+
+static void blood_async_reject_with(napi_env env, blood_async_req* req, const char* code, size_t code_len, const char* msg, size_t msg_len) {
+    typedef napi_status (*error_fn_t)(napi_env, napi_value, napi_value, napi_value*);
+    typedef napi_status (*settle_fn_t)(napi_env, void*, napi_value);
+    static error_fn_t create_error = 0; if (!create_error) create_error = (error_fn_t)get_sym("napi_create_error");
+    static settle_fn_t reject = 0; if (!reject) reject = (settle_fn_t)get_sym("napi_reject_deferred");
+    if (req->settled || !create_error || !reject) return;
+    napi_value code_value = 0;
+    napi_value msg_value = 0;
+    napi_value error = 0;
+    if (code_len && napi_create_string_utf8(env, code, code_len, &code_value) != 0) code_value = 0;
+    if (napi_create_string_utf8(env, msg, msg_len, &msg_value) != 0) return;
+    if (create_error(env, code_value, msg_value, &error) != 0) return;
+    if (reject(env, req->deferred, error) == 0) req->settled = 1;
+}
+
+napi_status blood_napi_async_resolve(napi_callback_info info, napi_value value) {
+    typedef napi_status (*settle_fn_t)(napi_env, void*, napi_value);
+    static settle_fn_t resolve = 0; if (!resolve) resolve = (settle_fn_t)get_sym("napi_resolve_deferred");
+    blood_async_req* req = (blood_async_req*)info;
+    if (!req || !resolve || req->settled) return 1;
+    napi_status st = resolve(req->env, req->deferred, value);
+    if (st == 0) req->settled = 1;
+    return st;
+}
+
+napi_status blood_napi_async_reject(napi_callback_info info, const char* code, size_t code_len, const char* msg, size_t msg_len) {
+    blood_async_req* req = (blood_async_req*)info;
+    if (!req) return 1;
+    blood_async_reject_with(req->env, req, code, code_len, msg, msg_len);
+    return req->settled ? 0 : 9;
+}
+
+static void blood_async_note_trap(blood_async_req* req) {
+#ifndef __wasm__
+    if (blood_last_trap_code() == 0) return;
+    const char* msg = blood_last_trap_msg();
+    if (!msg || !msg[0]) msg = "Blood native function trapped";
+    size_t len = strlen(msg);
+    if (len >= sizeof(req->trap_msg)) len = sizeof(req->trap_msg) - 1;
+    memcpy(req->trap_msg, msg, len);
+    req->trap_msg[len] = 0;
+    req->trapped = 1;
+#else
+    (void)req;
+#endif
+}
+
+static void blood_async_execute(napi_env env, void* data) {
+    (void)env;
+    blood_async_req* req = (blood_async_req*)data;
+    req->phase = BLOOD_ASYNC_RUN;
+    req->cb((napi_env)&blood_async_sentinel, (napi_callback_info)req);
+    blood_async_note_trap(req);
+}
+
+static void blood_async_complete(napi_env env, napi_status status, void* data) {
+    typedef napi_status (*delete_fn_t)(napi_env, void*);
+    static delete_fn_t delete_work = 0; if (!delete_work) delete_work = (delete_fn_t)get_sym("napi_delete_async_work");
+    blood_async_req* req = (blood_async_req*)data;
+    req->env = env;
+    if (status != 0 && !req->trapped) {
+        static const char cancelled[] = "the work was cancelled";
+        blood_async_reject_with(env, req, "ERR_BLOOD_CANCELLED", 19, cancelled, sizeof(cancelled) - 1);
+    }
+    if (req->trapped) {
+        blood_async_reject_with(env, req, "ERR_BLOOD_TRAP", 14, req->trap_msg, strlen(req->trap_msg));
+    }
+    /* Settles the promise, or only drops the job when it is settled already. */
+    req->phase = req->settled ? BLOOD_ASYNC_DISCARD : BLOOD_ASYNC_SETTLE;
+    req->trapped = 0;
+    req->cb((napi_env)&blood_async_sentinel, (napi_callback_info)req);
+    blood_async_note_trap(req);
+    if (req->trapped) {
+        blood_async_reject_with(env, req, "ERR_BLOOD_TRAP", 14, req->trap_msg, strlen(req->trap_msg));
+    }
+    if (!req->settled) {
+        static const char failed[] = "Blood native function failed";
+        blood_async_reject_with(env, req, "ERR_BLOOD", 9, failed, sizeof(failed) - 1);
+    }
+    if (delete_work && req->work) delete_work(env, req->work);
+    free(req);
+}
+
+/*
+ * Queues the work of the async function being called and returns its promise
+ * in `result`. `job` is the shared box holding the copied arguments.
+ */
+napi_status blood_napi_async_start(napi_env env, napi_callback_info info, uint64_t job, napi_value* result) {
+    typedef napi_status (*info_fn_t)(napi_env, napi_callback_info, size_t*, napi_value*, napi_value*, void**);
+    typedef napi_status (*promise_fn_t)(napi_env, void**, napi_value*);
+    typedef napi_status (*create_fn_t)(napi_env, napi_value, napi_value, void (*)(napi_env, void*), void (*)(napi_env, napi_status, void*), void*, void**);
+    typedef napi_status (*queue_fn_t)(napi_env, void*);
+    typedef napi_status (*delete_fn_t)(napi_env, void*);
+    static info_fn_t get_info = 0; if (!get_info) get_info = (info_fn_t)get_sym("napi_get_cb_info");
+    static promise_fn_t create_promise = 0; if (!create_promise) create_promise = (promise_fn_t)get_sym("napi_create_promise");
+    static create_fn_t create_work = 0; if (!create_work) create_work = (create_fn_t)get_sym("napi_create_async_work");
+    static queue_fn_t queue_work = 0; if (!queue_work) queue_work = (queue_fn_t)get_sym("napi_queue_async_work");
+    static delete_fn_t delete_work = 0; if (!delete_work) delete_work = (delete_fn_t)get_sym("napi_delete_async_work");
+    /* Blood traps on a handle that is still null after the call. */
+    if (result) *result = (napi_value)info;
+    if (!get_info || !create_promise || !create_work || !queue_work) return 9;
+    size_t argc = 0;
+    void* data = 0;
+    napi_status st = get_info(env, info, &argc, 0, 0, &data);
+    if (st != 0) return st;
+    if (!data) return 9;
+    blood_async_req* req = (blood_async_req*)calloc(1, sizeof(blood_async_req));
+    if (!req) return 9;
+    req->cb = (napi_callback)data;
+    req->job = job;
+    napi_value promise = 0;
+    napi_value name = 0;
+    st = create_promise(env, &req->deferred, &promise);
+    if (st == 0) st = napi_create_string_utf8(env, "napi-blood", 10, &name);
+    if (st == 0) st = create_work(env, 0, name, blood_async_execute, blood_async_complete, req, &req->work);
+    if (st != 0) { free(req); return st; }
+    st = queue_work(env, req->work);
+    if (st != 0) {
+        if (delete_work) delete_work(env, req->work);
+        free(req);
+        return st;
+    }
+    if (result) *result = promise;
+    return 0;
+}
