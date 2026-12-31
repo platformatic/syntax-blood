@@ -1,6 +1,6 @@
 {
   "name": "syntax-blood",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Fast syntax highlighting for Node.js: tokens, HTML and ANSI, powered by Blood's syntax package",
   "license": "MIT",
   "repository": {
