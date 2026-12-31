@@ -16,20 +16,29 @@ fn cb_3_html(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.
 @c_fn("blood_napi_cb_4_ansi")
 fn cb_4_ansi(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Export_for_ansi(env, info) }
 
-@c_fn("blood_napi_cb_5_highlighter_new")
-fn cb_5_highlighter_new(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Constructor_for_highlighter_new(env, info) }
+@c_fn("blood_napi_cb_5_tokens_async")
+fn cb_5_tokens_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Async_for_tokens_async(env, info) }
 
-@c_fn("blood_napi_cb_6_highlighter_tokens")
-fn cb_6_highlighter_tokens(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Method_for_highlighter_tokens(env, info) }
+@c_fn("blood_napi_cb_6_html_async")
+fn cb_6_html_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Async_for_html_async(env, info) }
 
-@c_fn("blood_napi_cb_7_highlighter_html")
-fn cb_7_highlighter_html(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Method_for_highlighter_html(env, info) }
+@c_fn("blood_napi_cb_7_ansi_async")
+fn cb_7_ansi_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Async_for_ansi_async(env, info) }
 
-@c_fn("blood_napi_cb_8_highlighter_ansi")
-fn cb_8_highlighter_ansi(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Method_for_highlighter_ansi(env, info) }
+@c_fn("blood_napi_cb_8_highlighter_new")
+fn cb_8_highlighter_new(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Constructor_for_highlighter_new(env, info) }
 
-@c_fn("blood_napi_cb_9_highlighter_reset")
-fn cb_9_highlighter_reset(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Method_for_highlighter_reset(env, info) }
+@c_fn("blood_napi_cb_9_highlighter_tokens")
+fn cb_9_highlighter_tokens(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Method_for_highlighter_tokens(env, info) }
+
+@c_fn("blood_napi_cb_10_highlighter_html")
+fn cb_10_highlighter_html(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Method_for_highlighter_html(env, info) }
+
+@c_fn("blood_napi_cb_11_highlighter_ansi")
+fn cb_11_highlighter_ansi(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Method_for_highlighter_ansi(env, info) }
+
+@c_fn("blood_napi_cb_12_highlighter_reset")
+fn cb_12_highlighter_reset(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { syntax_blood.Method_for_highlighter_reset(env, info) }
 
 pub extern service NapiSymbols {
     @c_symbol("blood_napi_cb_0_language") fn cb_0_language() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
@@ -37,11 +46,14 @@ pub extern service NapiSymbols {
     @c_symbol("blood_napi_cb_2_tokens") fn cb_2_tokens() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
     @c_symbol("blood_napi_cb_3_html") fn cb_3_html() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
     @c_symbol("blood_napi_cb_4_ansi") fn cb_4_ansi() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_5_highlighter_new") fn cb_5_highlighter_new() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_6_highlighter_tokens") fn cb_6_highlighter_tokens() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_7_highlighter_html") fn cb_7_highlighter_html() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_8_highlighter_ansi") fn cb_8_highlighter_ansi() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_9_highlighter_reset") fn cb_9_highlighter_reset() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_5_tokens_async") fn cb_5_tokens_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_6_html_async") fn cb_6_html_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_7_ansi_async") fn cb_7_ansi_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_8_highlighter_new") fn cb_8_highlighter_new() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_9_highlighter_tokens") fn cb_9_highlighter_tokens() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_10_highlighter_html") fn cb_10_highlighter_html() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_11_highlighter_ansi") fn cb_11_highlighter_ansi() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_12_highlighter_reset") fn cb_12_highlighter_reset() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
 }
 
 fn register_all(env: napi.Env, exports: napi.Value) -> () needs { napi.Napi, NapiSymbols } fails { napi.Error } {
@@ -50,11 +62,14 @@ fn register_all(env: napi.Env, exports: napi.Value) -> () needs { napi.Napi, Nap
     napi.define_function(env, exports, "tokens", NapiSymbols.cb_2_tokens())?
     napi.define_function(env, exports, "html", NapiSymbols.cb_3_html())?
     napi.define_function(env, exports, "ansi", NapiSymbols.cb_4_ansi())?
-    let class_0 = napi.define_class(env, "Highlighter", NapiSymbols.cb_5_highlighter_new())?
-    napi.define_method(env, class_0, "tokens", NapiSymbols.cb_6_highlighter_tokens())?
-    napi.define_method(env, class_0, "html", NapiSymbols.cb_7_highlighter_html())?
-    napi.define_method(env, class_0, "ansi", NapiSymbols.cb_8_highlighter_ansi())?
-    napi.define_method(env, class_0, "reset", NapiSymbols.cb_9_highlighter_reset())?
+    napi.define_function(env, exports, "tokens_async", NapiSymbols.cb_5_tokens_async())?
+    napi.define_function(env, exports, "html_async", NapiSymbols.cb_6_html_async())?
+    napi.define_function(env, exports, "ansi_async", NapiSymbols.cb_7_ansi_async())?
+    let class_0 = napi.define_class(env, "Highlighter", NapiSymbols.cb_8_highlighter_new())?
+    napi.define_method(env, class_0, "tokens", NapiSymbols.cb_9_highlighter_tokens())?
+    napi.define_method(env, class_0, "html", NapiSymbols.cb_10_highlighter_html())?
+    napi.define_method(env, class_0, "ansi", NapiSymbols.cb_11_highlighter_ansi())?
+    napi.define_method(env, class_0, "reset", NapiSymbols.cb_12_highlighter_reset())?
     napi.set_property(env, exports, "Highlighter", class_0)?
 }
 

@@ -1,6 +1,9 @@
 // Node.js bindings for Blood's `syntax` package. The JavaScript API in
 // `index.js` wraps these exports: it validates arguments, resolves language
 // names, and decodes the packed token lists returned here.
+//
+// `tokens`, `html` and `ansi` have an `_async` twin that runs on the libuv
+// thread pool and returns a promise.
 namespace syntax_blood
 
 /// One token of a whole text: byte offsets and a tone number.
@@ -259,6 +262,15 @@ pub fn ansi(code: str, lang: str) -> str {
     let toks = lex_all(mut lexer, code)
     render_ansi(code, toks)
 }
+
+@derive(napi.Async)
+pub fn tokens_async(code: str, lang: str) -> napi.Buffer { tokens(code, lang) }
+
+@derive(napi.Async)
+pub fn html_async(code: str, lang: str, prefix: str) -> str { html(code, lang, prefix) }
+
+@derive(napi.Async)
+pub fn ansi_async(code: str, lang: str) -> str { ansi(code, lang) }
 
 /// A lexer that keeps its state between calls, for text that arrives a few
 /// lines at a time. Every call must end at a line boundary.

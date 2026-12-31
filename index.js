@@ -105,26 +105,37 @@ function tokensOf (buffer) {
   return out
 }
 
-function tokenize (code, language) {
-  textOf('code', code)
-  return tokensOf(binding.tokens(code, startOf(language)))
+// Finishes a native call, synchronous or not.
+function settle (result, finish) {
+  return result instanceof Promise ? result.then(finish) : finish(result)
 }
 
-function tokenizePacked (code, language) {
+function tokensWith (native, finish, code, language) {
   textOf('code', code)
-  return packedOf(binding.tokens(code, startOf(language)))
+  return settle(native(code, startOf(language)), finish)
 }
 
-function toHtml (code, language, options) {
+function htmlWith (native, code, language, options) {
   textOf('code', code)
   const start = startOf(language)
-  return binding.html(code, start, classPrefixOf(options))
+  return native(code, start, classPrefixOf(options))
 }
 
-function toAnsi (code, language) {
+function ansiWith (native, code, language) {
   textOf('code', code)
-  return binding.ansi(code, startOf(language))
+  return native(code, startOf(language))
 }
+
+const tokenize = (code, language) => tokensWith(binding.tokens, tokensOf, code, language)
+const tokenizePacked = (code, language) => tokensWith(binding.tokens, packedOf, code, language)
+const toHtml = (code, language, options) => htmlWith(binding.html, code, language, options)
+const toAnsi = (code, language) => ansiWith(binding.ansi, code, language)
+
+// The asynchronous forms reject where the synchronous ones throw.
+const tokenizeAsync = async (code, language) => tokensWith(binding.tokens_async, tokensOf, code, language)
+const tokenizePackedAsync = async (code, language) => tokensWith(binding.tokens_async, packedOf, code, language)
+const toHtmlAsync = async (code, language, options) => htmlWith(binding.html_async, code, language, options)
+const toAnsiAsync = async (code, language) => ansiWith(binding.ansi_async, code, language)
 
 class Highlighter {
   #native
@@ -167,6 +178,10 @@ module.exports = {
   tokenizePacked,
   toHtml,
   toAnsi,
+  tokenizeAsync,
+  tokenizePackedAsync,
+  toHtmlAsync,
+  toAnsiAsync,
   resolveLanguage,
   languages,
   kinds,

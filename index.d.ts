@@ -77,6 +77,18 @@ export declare function toHtml(code: string, language: string, options?: HtmlOpt
 /** Renders code with ANSI colours for a terminal. */
 export declare function toAnsi(code: string, language: string): string
 
+/** Like `tokenize`, on a thread of the libuv pool. Bad arguments reject the promise. */
+export declare function tokenizeAsync(code: string, language: string): Promise<Token[]>
+
+/** Like `tokenizePacked`, on a thread of the libuv pool. Bad arguments reject the promise. */
+export declare function tokenizePackedAsync(code: string, language: string): Promise<Uint32Array>
+
+/** Like `toHtml`, on a thread of the libuv pool. Bad arguments reject the promise. */
+export declare function toHtmlAsync(code: string, language: string, options?: HtmlOptions): Promise<string>
+
+/** Like `toAnsi`, on a thread of the libuv pool. Bad arguments reject the promise. */
+export declare function toAnsiAsync(code: string, language: string): Promise<string>
+
 /**
  * Highlights code that arrives a few lines at a time, remembering between
  * calls what a line ending leaves open, such as a block comment. Every
@@ -101,6 +113,10 @@ declare const _default: {
   tokenizePacked: typeof tokenizePacked
   toHtml: typeof toHtml
   toAnsi: typeof toAnsi
+  tokenizeAsync: typeof tokenizeAsync
+  tokenizePackedAsync: typeof tokenizePackedAsync
+  toHtmlAsync: typeof toHtmlAsync
+  toAnsiAsync: typeof toAnsiAsync
   resolveLanguage: typeof resolveLanguage
   languages: typeof languages
   kinds: typeof kinds

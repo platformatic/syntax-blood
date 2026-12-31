@@ -5,7 +5,8 @@ const { test } = require('node:test')
 
 const binding = require('../binding.js')
 const {
-  tokenize, tokenizePacked, toHtml, toAnsi, resolveLanguage, languages, kinds, Highlighter
+  tokenize, tokenizePacked, toHtml, toAnsi, tokenizeAsync, tokenizePackedAsync, toHtmlAsync, toAnsiAsync,
+  resolveLanguage, languages, kinds, Highlighter
 } = require('..')
 
 const SAMPLES = {
@@ -220,4 +221,31 @@ test('large input', () => {
   const packed = tokenizePacked(code, 'js')
   assert.equal(packed[packed.length - 2], code.length)
   assert.ok(toHtml(code, 'js').length > code.length)
+})
+
+test('the asynchronous functions give the same results as the synchronous ones', async () => {
+  for (const [language, code] of Object.entries(SAMPLES)) {
+    assert.deepEqual(await tokenizeAsync(code, language), tokenize(code, language), language)
+    assert.deepEqual(await tokenizePackedAsync(code, language), tokenizePacked(code, language), language)
+    assert.equal(await toHtmlAsync(code, language), toHtml(code, language), language)
+    assert.equal(await toHtmlAsync(code, language, { classPrefix: 'x-' }), toHtml(code, language, { classPrefix: 'x-' }), language)
+    assert.equal(await toAnsiAsync(code, language), toAnsi(code, language), language)
+  }
+})
+
+test('asynchronous calls return before the work is done and can overlap', async () => {
+  const sources = Array.from({ length: 32 }, (_, i) => `const value${i} = "text ${i}" // note\n`.repeat(200))
+  let ticks = 0
+  const pending = Promise.all(sources.map((code) => toHtmlAsync(code, 'js')))
+  setImmediate(() => ticks++)
+  const results = await pending
+  assert.equal(ticks, 1)
+  results.forEach((html, i) => assert.equal(html, toHtml(sources[i], 'js')))
+})
+
+test('the asynchronous functions reject bad arguments', async () => {
+  await assert.rejects(tokenizeAsync(1, 'js'), { name: 'TypeError', message: 'code must be a string' })
+  await assert.rejects(tokenizePackedAsync('x', 'cobol'), { name: 'TypeError', message: "unknown language 'cobol'" })
+  await assert.rejects(toHtmlAsync('x', 'js', { classPrefix: '"' }), TypeError)
+  await assert.rejects(toAnsiAsync('x'), TypeError)
 })
